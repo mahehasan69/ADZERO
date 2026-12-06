@@ -262,3 +262,14 @@ private fun PreferenceSwitch(title: String, description: String, checked: Boolea
     }
 }
 
+
+@androidx.compose.runtime.Composable
+private fun InfoTile(modifier: Modifier = Modifier, title: String, value: String, note: String) {
+    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, color = Muted, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text(note, color = Muted, fontSize = 11.sp)
+        }
+    }
+}
