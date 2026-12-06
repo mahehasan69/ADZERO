@@ -67,12 +67,13 @@ class AdzeroVpnService : VpnService() {
                 setOf(FilterCategory.ADVERTISING)
             } else emptySet()
             val userApprovedDomains = MissedAdIntelligence.approvedDomains(this)
+            val activeDomainCount = blocklist.domains.size + userApprovedDomains.size
             val policy = DomainPolicy(
                 blockedDomains = mapOf(FilterCategory.ADVERTISING to (blocklist.domains + userApprovedDomains)),
                 allowedDomains = blocklist.allowedDomains
             )
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putInt("filter_domain_count", blocklist.domains.size)
+                .putInt("filter_domain_count", activeDomainCount)
                 .putString("filter_source", blocklist.source)
                 .putBoolean("filter_enabled", enabledCategories.isNotEmpty() && blocklist.domains.isNotEmpty())
                 .apply()
@@ -92,8 +93,8 @@ class AdzeroVpnService : VpnService() {
             val engine = DnsFilterEngine(policy, enabledCategories)
             val buffer = ByteArray(32767)
 
-            val detail = if (blocklist.domains.isNotEmpty() && enabledCategories.isNotEmpty()) {
-                "DNS relay active; ${blocklist.domains.size} ads-and-trackers rules loaded from ${blocklist.source}"
+            val detail = if (activeDomainCount > 0 && enabledCategories.isNotEmpty()) {
+                "DNS relay active; $activeDomainCount ads-and-trackers rules active (including user-approved rules)"
             } else if (blocklist.warning != null) {
                 "DNS relay active without filtering: ${blocklist.warning}"
             } else {
