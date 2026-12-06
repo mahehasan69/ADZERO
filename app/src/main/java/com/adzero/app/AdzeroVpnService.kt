@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * DNS-only local VPN relay. Only 10.111.0.1/32 is routed into the TUN;
  * ordinary IPv4 traffic keeps using Android's normal network route.
- * This milestone relays DNS only: no blocklists are installed yet.
+ * This milestone relays DNS only and applies supported rules from the locally cached AdGuard DNS filter.
  */
 class AdzeroVpnService : VpnService() {
     companion object {
@@ -109,7 +109,12 @@ class AdzeroVpnService : VpnService() {
                 if (length == 0) continue
                 val request = Ipv4UdpPacket.parse(buffer.copyOf(length), dnsIpBytes) ?: continue
                 val dnsReply = when (val decision = engine.process(request.payload)) {
-                    is DnsFilterResult.Respond -> decision.packet
+                    is DnsFilterResult.Respond -> {
+                        val stats = getSharedPreferences(PREFS, MODE_PRIVATE)
+                        val nextCount = stats.getLong("blocked_count", 0L) + 1L
+                        stats.edit().putLong("blocked_count", nextCount).apply()
+                        decision.packet
+                    }
                     is DnsFilterResult.Forward -> forwardDns(decision.question)
                         ?: DnsWire.serverFailure(decision.question)
                     DnsFilterResult.Drop -> continue
