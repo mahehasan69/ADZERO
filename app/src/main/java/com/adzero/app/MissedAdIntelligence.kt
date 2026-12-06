@@ -52,7 +52,7 @@ object MissedAdIntelligence {
         for (i in 0 until items.length()) {
             val item = items.optJSONObject(i) ?: continue
             val timestamp = item.optLong("timestamp", 0L)
-            if (now - timestamp in 0..WINDOW_MS) kept.put(item)
+            if (now - timestamp in 0L..WINDOW_MS) kept.put(item)
         }
         kept.put(JSONObject().put("hostname", host).put("timestamp", now))
         val trimmed = JSONArray()
@@ -71,7 +71,7 @@ object MissedAdIntelligence {
             val item = items.optJSONObject(i) ?: continue
             val host = normalizeDomain(item.optString("hostname")) ?: continue
             val timestamp = item.optLong("timestamp", 0L)
-            if (now - timestamp in 0..WINDOW_MS) {
+            if (now - timestamp in 0L..WINDOW_MS) {
                 fresh.put(item)
                 latest[host] = maxOf(latest[host] ?: 0L, timestamp)
             }
@@ -160,7 +160,7 @@ object MissedAdIntelligence {
 
     private fun rebuildApprovedDomains(context: Context) {
         val domains = reports(context).filter { it.status == "APPROVED" }
-            .mapNotNull { normalizeDomain(it.domain).takeIf { _ -> it.domain.isNotBlank() } }.toSet()
+            .mapNotNull { report -> if (report.domain.isBlank()) null else normalizeDomain(report.domain) }.toSet()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putStringSet(KEY_APPROVED, domains).apply()
     }
@@ -169,8 +169,9 @@ object MissedAdIntelligence {
         val file = File(context.filesDir, "missed-ad-${UUID.randomUUID()}.image")
         val temp = File(file.parentFile, file.name + ".tmp")
         try {
-            context.contentResolver.openInputStream(uri).use { input ->
-                requireNotNull(input) { "Could not open the shared screenshot" }
+            val stream = context.contentResolver.openInputStream(uri)
+                ?: error("Could not open the selected screenshot")
+            stream.use { input ->
                 FileOutputStream(temp).use { output ->
                     val buffer = ByteArray(8192)
                     var total = 0
