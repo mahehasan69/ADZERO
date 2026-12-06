@@ -15,7 +15,7 @@ Product direction: **all-in-one, local-first Android protection** — ad/tracker
 - [x] Declare a VPN service entry point.
 - [x] Keep the VPN service from establishing an unsafe, non-forwarding TUN tunnel.
 - [x] Add GitHub Actions JVM-test and debug-APK workflow.
-- [ ] Verify CI build and tests.
+- [x] Verify CI unit tests and debug APK assembly.
 - [ ] Device verification on a physical Android phone.
 - [ ] Foreground notification and real service lifecycle (only when packet forwarding is ready).
 
@@ -27,16 +27,21 @@ Product direction: **all-in-one, local-first Android protection** — ad/tracker
 - [x] Validate one EDNS(0) OPT record and safely ignore unsupported additional records.
 - [x] Build a minimal NXDOMAIN response preserving transaction ID and question section.
 - [x] Join parser and domain policy into an explicit BLOCK / FORWARD / DROP decision layer.
-- [x] Add DNS wire and filter-engine unit tests (CI verification pending).
-- [ ] Configurable local block response.
-- [ ] Upstream resolver with timeout and error handling.
-- [ ] Malformed-packet, fuzz and integration tests.
+- [x] Validate upstream DNS response IDs, flags and question sections.
+- [x] Configurable UDP upstream transport with mandatory socket-protection callback.
+- [x] Finite timeout and explicit protection-denied, timeout, invalid-response and truncated-response outcomes.
+- [x] Add parser, policy, response-validation and local UDP transport tests (CI passed).
+- [ ] TCP fallback for truncated UDP responses.
+- [ ] Fuzz tests and broader malformed-packet coverage.
+- [ ] Resolver configuration UI and secure defaults.
 
 ## Milestone 3 — VPN integration
 - [ ] Safe packet routing and DNS interception.
+- [ ] Wire upstream socket protection to Android `VpnService.protect()`.
 - [ ] IPv4 support and leak/connectivity tests.
 - [ ] Explicit handling of other active VPNs.
 - [ ] Network-change and process-restart tests.
+- [ ] Verify non-DNS traffic is routed without being dropped.
 
 ## Milestone 4 — all-in-one protection
 - [ ] Advertising and tracking filter categories.
