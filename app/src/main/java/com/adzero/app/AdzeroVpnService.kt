@@ -77,6 +77,7 @@ class AdzeroVpnService : VpnService() {
             val buffer = ByteArray(32767)
 
             saveState("RUNNING", "DNS relay active; filtering lists are not installed")
+            updateRunningNotification()
             while (!stopping.get() && !Thread.currentThread().isInterrupted) {
                 val length = input.read(buffer)
                 if (length < 0) {
@@ -117,6 +118,25 @@ class AdzeroVpnService : VpnService() {
             is DnsUpstreamResult.Success -> result.packet
             is DnsUpstreamResult.Failure -> null
         }
+    }
+
+    private fun updateRunningNotification() {
+        val stopIntent = Intent(this, AdzeroVpnService::class.java).setAction(ACTION_STOP)
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            4102,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("ADZERO DNS relay")
+            .setContentText("DNS relay running. Filtering lists are not installed.")
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
+            .build()
+        getSystemService(android.app.NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
     }
 
     private fun stopEngine() {
@@ -166,7 +186,7 @@ class AdzeroVpnService : VpnService() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("ADZERO DNS relay")
-            .setContentText("DNS relay active. Domain filtering lists are not installed.")
+            .setContentText("Starting DNS relay. Domain filtering lists are not installed.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
