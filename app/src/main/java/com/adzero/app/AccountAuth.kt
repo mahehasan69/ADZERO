@@ -162,7 +162,7 @@ private fun AuthScreen(onAuthenticated: (String) -> Unit) {
             Surface(color = AuthPanel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Text(if (register) "Create your account" else "Welcome back", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Sign in to sync your ADZERO account settings.", color = AuthMuted, fontSize = 13.sp)
+                    Text("Sign in to manage your ADZERO account. Settings sync is being prepared.", color = AuthMuted, fontSize = 13.sp)
                     if (register) OutlinedTextField(displayName, { displayName = it }, label = { Text("Display name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
