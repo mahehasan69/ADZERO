@@ -6,7 +6,7 @@ ADZERO is an all-in-one Android protection project built around transparent, use
 
 ## Current status
 
-**Early development — Android UI foundation and first domain-policy component committed.** The DNS packet engine and active VPN filtering are not implemented yet. The app must not be described as protecting traffic until those components are integrated and verified.
+**Early development — Android foundation and isolated DNS engine components are implemented.** The DNS policy/parser, response validation and protected UDP upstream transport now have JVM tests passing in GitHub Actions. Active VPN traffic filtering is **not implemented** yet. The app must not be described as protecting device traffic until packet routing and device tests are complete.
 
 ### All-in-one product direction
 - Filter known advertising and tracking domains.
@@ -20,14 +20,20 @@ ADZERO is an all-in-one Android protection project built around transparent, use
 - Explicit Android VPN consent request flow.
 - Safe VPN service entry point that deliberately does not establish a TUN interface yet.
 - Deterministic domain policy with allowlist precedence and label-boundary-safe matching.
-- Unit tests for exact matches, subdomains, suffix lookalikes, allowlist precedence, category selection and malformed hostnames.
+- Strict single-question DNS query parser with EDNS(0) validation.
+- DNS filter decision layer: BLOCK / FORWARD / DROP.
+- DNS response envelope validation (transaction ID, flags and exact question section).
+- UDP upstream client with explicit resolver configuration, mandatory socket-protection callback, finite timeout and explicit failure states.
+- Unit tests for policy matching, malformed DNS messages, EDNS, response validation, upstream forwarding, protection denial, timeout and mismatched IDs.
 - GitHub Actions workflow for JVM unit tests and debug APK assembly.
 
 ### Important limitations
 - DNS filtering cannot reliably distinguish ads from normal content when both use the same host.
 - YouTube, Facebook, Instagram and other services may serve ads from shared or first-party infrastructure. Complete ad removal inside their official apps cannot be promised.
+- ADZERO does not yet connect the upstream client to a live VPN service. The socket-protection callback must be wired to Android `VpnService.protect(socket)` during integration.
+- ADZERO does not yet have a production resolver selection/settings screen or TCP fallback for truncated UDP DNS responses.
 - ADZERO will not decrypt HTTPS traffic, install user certificates, bypass app security, tamper with app binaries, or interfere with platform security controls.
-- Android generally allows only one active VPN service at a time. ADZERO must explain conflicts with other VPN apps, including MINDFUL, rather than silently taking over.
+- Android generally allows only one active VPN service at a time. ADZERO must explain conflicts with other VPN apps rather than silently taking over.
 - The VPN service intentionally does not establish a TUN interface until safe packet forwarding is implemented; starting an incomplete tunnel could interrupt connectivity.
 
 ## Planned technology
