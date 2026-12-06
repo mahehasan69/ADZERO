@@ -66,8 +66,9 @@ class AdzeroVpnService : VpnService() {
             val enabledCategories = if (filterPrefs.getBoolean("ads_tracking", true)) {
                 setOf(FilterCategory.ADVERTISING)
             } else emptySet()
+            val userApprovedDomains = MissedAdIntelligence.approvedDomains(this)
             val policy = DomainPolicy(
-                blockedDomains = mapOf(FilterCategory.ADVERTISING to blocklist.domains),
+                blockedDomains = mapOf(FilterCategory.ADVERTISING to (blocklist.domains + userApprovedDomains)),
                 allowedDomains = blocklist.allowedDomains
             )
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -108,6 +109,10 @@ class AdzeroVpnService : VpnService() {
                 }
                 if (length == 0) continue
                 val request = Ipv4UdpPacket.parse(buffer.copyOf(length), dnsIpBytes) ?: continue
+                val observedQuestion = DnsWire.parseQuery(request.payload)
+                if (observedQuestion != null) {
+                    MissedAdIntelligence.recordDnsLookup(this, observedQuestion.hostname)
+                }
                 val dnsReply = when (val decision = engine.process(request.payload)) {
                     is DnsFilterResult.Respond -> {
                         val stats = getSharedPreferences(PREFS, MODE_PRIVATE)
