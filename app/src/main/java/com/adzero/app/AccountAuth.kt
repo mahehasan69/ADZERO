@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
-import androidx.credentials.NoCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -222,14 +222,12 @@ private fun AuthScreen(onAuthenticated: (String) -> Unit) {
                                 } else {
                                     error = "Google sign-in returned an unsupported credential. Please try again."
                                 }
-                            } catch (e: androidx.credentials.GetCredentialException) {
-                                error = when (e) {
-                                    is androidx.credentials.GetCancellationException -> "Google sign-in was cancelled."
-                                    is NoCredentialException -> "No Google account is available. Add a Google account to this phone and try again."
-                                    else -> "Google sign-in error: ${e.javaClass.simpleName}. Check Google Play services and try again."
-                                }
                             } catch (e: Exception) {
-                                error = e.message?.takeIf { it.isNotBlank() } ?: "Google sign-in failed. Check your internet connection and try again."
+                                error = when {
+                                    e is androidx.credentials.exceptions.GetCredentialCancellationException -> "Google sign-in was cancelled."
+                                    e is NoCredentialException -> "No Google account is available. Add a Google account to this phone and try again."
+                                    else -> "Google sign-in failed (${e.javaClass.simpleName}): ${e.message?.take(140) ?: "Check Google Play services and try again."}"
+                                }
                             }
                             finally { busy = false }
                         }
