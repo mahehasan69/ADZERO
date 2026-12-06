@@ -41,7 +41,7 @@ class AdzeroVpnService : VpnService() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (worker?.isAlive == true) return START_STICKY
+        if (worker?.isAlive == true) return START_NOT_STICKY
         if (VpnService.prepare(this) != null) {
             saveState("ERROR", "VPN permission is not granted")
             stopSelf(startId)
@@ -107,11 +107,11 @@ class AdzeroVpnService : VpnService() {
                 socket.bind(InetSocketAddress(0))
                 socket.connect(InetSocketAddress(InetAddress.getByName(UPSTREAM_DNS), 53))
                 socket.send(DatagramPacket(question.queryBytes, question.queryBytes.size))
-                val responseBuffer = ByteArray(4096)
+                val responseBuffer = ByteArray(65507)
                 val incoming = DatagramPacket(responseBuffer, responseBuffer.size)
                 socket.receive(incoming)
                 val response = incoming.data.copyOf(incoming.length)
-                if (DnsResponseValidator.isValid(question, response)) response else null
+                if (DnsResponseValidator.validate(question, response) == DnsResponseStatus.VALID) response else null
             }
         } catch (_: Exception) {
             null
@@ -132,7 +132,10 @@ class AdzeroVpnService : VpnService() {
     }
 
     override fun onDestroy() {
-        stopEngine()
+        stopping.set(true)
+        try { tun?.close() } catch (_: Exception) {}
+        worker?.interrupt()
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 
