@@ -35,9 +35,17 @@ object DnsBlocklistRepository {
                 "Downloaded list contained too few valid blocking rules"
             }
             val temporary = File(context.filesDir, "$CACHE_FILE.tmp")
+            val backup = File(context.filesDir, "$CACHE_FILE.bak")
             temporary.writeText(text, Charsets.UTF_8)
-            if (cache.exists() && !cache.delete()) error("Could not replace old blocklist cache")
-            if (!temporary.renameTo(cache)) error("Could not save the new blocklist cache")
+            // Preserve the last known-good cache until the replacement is safely installed.
+            if (backup.exists() && !backup.delete()) error("Could not clear old blocklist backup")
+            val hadCache = cache.exists()
+            if (hadCache && !cache.renameTo(backup)) error("Could not preserve the previous blocklist cache")
+            if (!temporary.renameTo(cache)) {
+                if (hadCache) backup.renameTo(cache)
+                error("Could not save the new blocklist cache")
+            }
+            if (backup.exists()) backup.delete()
             DnsBlocklistLoadResult(parsed.blockedDomains, parsed.allowedDomains, "AdGuard DNS filter", true)
         } catch (error: Exception) {
             val cached = if (cache.exists()) parseCached(cache) else null
