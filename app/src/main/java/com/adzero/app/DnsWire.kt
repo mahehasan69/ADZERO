@@ -45,8 +45,9 @@ object DnsWire {
             answerCount != 0 || authorityCount != 0
         ) return null
 
-        // Additional records are intentionally rejected until EDNS is implemented.
-        if (additionalCount != 0) return null
+        // Accept no additional record or one well-formed EDNS(0) OPT record.
+        // Other additional RR types are not needed for the initial DNS filter.
+        if (additionalCount > 1) return null
 
         var offset = HEADER_SIZE
         val labels = ArrayList<String>()
@@ -73,10 +74,35 @@ object DnsWire {
             offset += length
         }
 
-        if (labels.isEmpty() || offset + 4 != message.size) return null
+        if (labels.isEmpty() || offset + 4 > message.size) return null
         val qtype = u16(message, offset)
         val qclass = u16(message, offset + 2)
         if (qtype == 0 || qclass != 1) return null
+        offset += 4
+
+        if (additionalCount == 1) {
+            // OPT owner name must be the root label; OPT RR type is 41.
+            if (offset + 11 > message.size || message[offset].toInt() != 0) return null
+            offset++
+            if (u16(message, offset) != 41) return null
+            val udpPayloadSize = u16(message, offset + 2)
+            if (udpPayloadSize < 512) return null
+            val ednsVersion = message[offset + 6].toInt() and 0xff
+            if (ednsVersion != 0) return null
+            val optionLength = u16(message, offset + 9)
+            offset += 11
+            if (offset + optionLength != message.size) return null
+
+            val optionsEnd = offset + optionLength
+            while (offset < optionsEnd) {
+                if (offset + 4 > optionsEnd) return null
+                val dataLength = u16(message, offset + 2)
+                offset += 4
+                if (offset + dataLength > optionsEnd) return null
+                offset += dataLength
+            }
+        }
+        if (offset != message.size) return null
 
         val hostname = labels.joinToString(".").lowercase()
         val question = message.copyOfRange(HEADER_SIZE, message.size)
