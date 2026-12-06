@@ -23,7 +23,10 @@ Product direction: **all-in-one, local-first Android protection** — ad/tracker
 - [x] Deterministic domain-policy matcher.
 - [x] Allowlist precedence and label-boundary-safe matching.
 - [x] Initial policy unit tests.
-- [ ] DNS message parser and serializer.
+- [x] Strict single-question DNS query parser for standard queries.
+- [x] Validate one EDNS(0) OPT record and safely ignore unsupported additional records.
+- [x] Build a minimal NXDOMAIN response preserving transaction ID and question section.
+- [ ] DNS parser / response unit tests passing in CI.
 - [ ] Configurable local block response.
 - [ ] Upstream resolver with timeout and error handling.
 - [ ] Malformed-packet, fuzz and integration tests.
