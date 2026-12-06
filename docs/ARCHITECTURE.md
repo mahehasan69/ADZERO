@@ -12,7 +12,7 @@ Android app UI
   -> DNS response builder / response validator
   -> packet writer
 
-This is a local DNS-filtering design, not a remote VPN service. Non-DNS traffic must be routed safely and correctly; the implementation must not simply drop it. The current DNS engine is isolated and tested, but it is not yet connected to a TUN interface.
+This is a local DNS-filtering design, not a remote VPN service. Non-DNS traffic must be routed safely and correctly; the implementation must not simply drop it. An early IPv4/UDP DNS-only TUN relay is connected. It routes only the synthetic DNS address; general application traffic is not routed through the tunnel.
 
 ## Implemented DNS core
 
@@ -22,13 +22,13 @@ This is a local DNS-filtering design, not a remote VPN service. Non-DNS traffic 
 - Filter result is explicit: BLOCK produces a local NXDOMAIN response, ALLOW/NO_MATCH must be forwarded, malformed requests are dropped.
 - Upstream response envelope validation checks transaction ID, QR/opcode/reserved flags, question count and exact question bytes.
 - UDP upstream client requires a caller-provided socket-protection callback and resolver address; Android integration must pass `VpnService.protect(socket)` before connecting/sending.
-- The upstream client has finite timeouts and explicit errors for protection denial, timeout, invalid response, truncation and I/O failure.
+- The VPN service uses the tested upstream client and passes Android `VpnService.protect(socket)` as the mandatory socket-protection callback.
 - No default third-party DNS provider is silently selected.
 
 ## Integration gates
 
-- The VPN service must never start a TUN interface until every packet has a safe route.
-- DNS packets need correct IP/UDP parsing, checksums, transaction mapping and response reconstruction.
+- The current TUN routes only the synthetic DNS server address. Do not expand routes until every newly captured packet type has a safe forwarding path.
+- DNS packets currently use IPv4/UDP parsing and response reconstruction; checksum validation, fragmentation strategy, TCP DNS and IPv6 remain integration gaps.
 - All non-DNS packets must be routed correctly; never silently drop them.
 - A truncated UDP DNS response must be handled explicitly; TCP fallback is not implemented yet.
 - IPv4 first; add IPv6 only after dedicated parsing and routing tests.
