@@ -133,7 +133,7 @@ fun AccountGate(content: @Composable (onLogout: () -> Unit) -> Unit) {
                 try { AuthApi.logout(current) } catch (_: Exception) {}
                 SessionVault.clear(context)
                 token = null
-                guest = true
+                guest = false
             }
         }
     }
