@@ -23,6 +23,10 @@ object DnsBlocklistRepository {
 
     fun load(context: Context): DnsBlocklistLoadResult {
         val cache = File(context.filesDir, CACHE_FILE)
+        val backup = File(context.filesDir, "$CACHE_FILE.bak")
+        val temporary = File(context.filesDir, "$CACHE_FILE.tmp")
+        if (!cache.exists() && backup.exists()) backup.renameTo(cache)
+        if (temporary.exists()) temporary.delete()
         if (cache.exists() && System.currentTimeMillis() - cache.lastModified() < MAX_AGE_MS) {
             val cached = parseCached(cache)
             if (cached != null) return DnsBlocklistLoadResult(cached.blockedDomains, cached.allowedDomains, "AdGuard DNS filter (cached)", false)
@@ -48,7 +52,7 @@ object DnsBlocklistRepository {
             if (backup.exists()) backup.delete()
             DnsBlocklistLoadResult(parsed.blockedDomains, parsed.allowedDomains, "AdGuard DNS filter", true)
         } catch (error: Exception) {
-            val cached = if (cache.exists()) parseCached(cache) else null
+            val cached = if (cache.exists()) parseCached(cache) else if (backup.exists()) parseCached(backup) else null
             if (cached != null) {
                 DnsBlocklistLoadResult(cached.blockedDomains, cached.allowedDomains, "AdGuard DNS filter (last known-good cache)", false,
                     "Update failed; using the previously downloaded list")
