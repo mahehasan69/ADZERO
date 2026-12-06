@@ -7,8 +7,8 @@ import java.nio.charset.StandardCharsets
  *
  * This component does not open sockets or route packets. It parses a DNS
  * message and can create a standards-shaped NXDOMAIN response for a blocked
- * question. Transport, EDNS handling and upstream forwarding are separate
- * milestones.
+ * question. A single EDNS(0) OPT record is validated and ignored. Transport
+ * and upstream forwarding are separate milestones.
  */
 data class DnsQuestion(
     val transactionId: Int,
@@ -79,6 +79,7 @@ object DnsWire {
         val qclass = u16(message, offset + 2)
         if (qtype == 0 || qclass != 1) return null
         offset += 4
+        val questionEnd = offset
 
         if (additionalCount == 1) {
             // OPT owner name must be the root label; OPT RR type is 41.
@@ -105,7 +106,9 @@ object DnsWire {
         if (offset != message.size) return null
 
         val hostname = labels.joinToString(".").lowercase()
-        val question = message.copyOfRange(HEADER_SIZE, message.size)
+        // The response contains the question section only; the request OPT
+        // record is not copied because this response advertises no EDNS data.
+        val question = message.copyOfRange(HEADER_SIZE, questionEnd)
         return DnsQuestion(id, flags, hostname, qtype, qclass, question)
     }
 
