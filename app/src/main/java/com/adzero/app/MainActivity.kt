@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     onStopProtection = {
-                        stopService(Intent(this@MainActivity, AdzeroVpnService::class.java))
+                        startService(Intent(this@MainActivity, AdzeroVpnService::class.java).setAction(AdzeroVpnService.ACTION_STOP))
                     },
                     onRequestPermission = {
                         val permissionIntent: Intent? = VpnService.prepare(this@MainActivity)
