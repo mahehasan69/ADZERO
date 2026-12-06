@@ -287,7 +287,7 @@ private fun DashboardScreen(
                                 Text("Only actual blocked DNS responses are counted. Broader request and traffic statistics are not implemented yet.", color = Muted)
                                 Text("Diagnostics sharing: ${if (diagnostics) "Enabled" else "Disabled"}", color = Cyan)
                                 Button(onClick = {
-                                    clipboard.setText(AnnotatedString("ADZERO diagnostics\nVersion: 0.3.0\nVPN permission: ${if (permissionGranted) "granted" else "not granted"}\nEngine: \${engineState}\nEngine detail: \${engineDetail}\nDNS filter rules: \${enginePrefs.getInt("filter_domain_count", 0)}\nDiagnostics sharing: ${if (diagnostics) "enabled" else "disabled"}"))
+                                    clipboard.setText(AnnotatedString("ADZERO diagnostics\nVersion: 0.4.0\nVPN permission: ${if (permissionGranted) "granted" else "not granted"}\nEngine: \${engineState}\nEngine detail: \${engineDetail}\nDNS filter rules: \${enginePrefs.getInt("filter_domain_count", 0)}\nDiagnostics sharing: ${if (diagnostics) "enabled" else "disabled"}"))
                                     Toast.makeText(context, "Diagnostic summary copied", Toast.LENGTH_SHORT).show()
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Copy diagnostic summary") }
                             }
