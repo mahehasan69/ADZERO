@@ -10,6 +10,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +90,15 @@ class MainActivity : ComponentActivity() {
             ADZEROTheme {
                 DashboardScreen(
                     permissionGranted = permissionGranted,
+                    onStartProtection = {
+                        ContextCompat.startForegroundService(
+                            this@MainActivity,
+                            Intent(this@MainActivity, AdzeroVpnService::class.java).setAction(AdzeroVpnService.ACTION_START)
+                        )
+                    },
+                    onStopProtection = {
+                        stopService(Intent(this@MainActivity, AdzeroVpnService::class.java))
+                    },
                     onRequestPermission = {
                         val permissionIntent: Intent? = VpnService.prepare(this@MainActivity)
                         if (permissionIntent == null) {
@@ -119,8 +131,23 @@ private fun ADZEROTheme(content: @androidx.compose.runtime.Composable () -> Unit
 private enum class DashboardTab { HOME, PROTECTION, ACTIVITY, SETTINGS }
 
 @androidx.compose.runtime.Composable
-private fun DashboardScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
+private fun DashboardScreen(
+    permissionGranted: Boolean,
+    onRequestPermission: () -> Unit,
+    onStartProtection: () -> Unit,
+    onStopProtection: () -> Unit
+) {
     val context = LocalContext.current
+    val enginePrefs = remember { context.getSharedPreferences("adzero_engine", Context.MODE_PRIVATE) }
+    var engineState by remember { mutableStateOf(enginePrefs.getString("state", "STOPPED") ?: "STOPPED") }
+    var engineDetail by remember { mutableStateOf(enginePrefs.getString("detail", "Protection is off") ?: "Protection is off") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            engineState = enginePrefs.getString("state", "STOPPED") ?: "STOPPED"
+            engineDetail = enginePrefs.getString("detail", "Protection is off") ?: "Protection is off"
+            delay(700)
+        }
+    }
     val clipboard = LocalClipboardManager.current
     val prefs = remember { context.getSharedPreferences("adzero_preferences", Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf(DashboardTab.HOME) }
@@ -134,7 +161,7 @@ private fun DashboardScreen(permissionGranted: Boolean, onRequestPermission: () 
     if (showEngineInfo) AlertDialog(
         onDismissRequest = { showEngineInfo = false },
         title = { Text("Protection engine unavailable") },
-        text = { Text("The DNS policy engine is under development. Packet forwarding and the complete VPN lifecycle are not ready. ADZERO has not started a VPN and is not filtering traffic.") },
+        text = { Text("ADZERO now has a DNS-only relay. When running, DNS requests are forwarded through Cloudflare DNS (1.1.1.1). No ad, tracker, malware or phishing blocklists are installed yet, so this is not full ad blocking.") },
         confirmButton = { Button(onClick = { showEngineInfo = false }) { Text("Close") } },
         containerColor = Panel, titleContentColor = White, textContentColor = Muted
     )
@@ -165,9 +192,31 @@ private fun DashboardScreen(permissionGranted: Boolean, onRequestPermission: () 
                             Box(Modifier.size(166.dp).background(PanelAlt, CircleShape), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Outlined.Security, contentDescription = "Protection inactive", tint = Cyan, modifier = Modifier.size(66.dp))
                             }
-                            Text("ENGINE NOT ACTIVE", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text("Your device is not being filtered.", color = Muted)
-                            Button(onClick = { showEngineInfo = true }) { Text("Why protection is unavailable") }
+                            Text(
+                                if (engineState == "RUNNING") "DNS RELAY ACTIVE" else if (engineState == "ERROR") "ENGINE ERROR" else "ENGINE NOT ACTIVE",
+                                color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                if (engineState == "RUNNING") "DNS relay is active. Filtering lists are not installed yet."
+                                else engineDetail,
+                                color = Muted
+                            )
+                            Button(
+                                onClick = {
+                                    if (engineState == "RUNNING" || engineState == "STARTING") onStopProtection()
+                                    else if (permissionGranted) onStartProtection() else onRequestPermission()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    when (engineState) {
+                                        "RUNNING", "STARTING" -> "Turn DNS relay off"
+                                        "ERROR" -> "Retry DNS relay"
+                                        else -> if (permissionGranted) "Turn DNS relay on" else "Grant VPN permission"
+                                    }
+                                )
+                            }
+                            Button(onClick = { showEngineInfo = true }) { Text("What does ADZERO protect now?") }
                         }
                         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
                             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -176,8 +225,11 @@ private fun DashboardScreen(permissionGranted: Boolean, onRequestPermission: () 
                                     Text("  VPN permission", color = White, fontWeight = FontWeight.SemiBold)
                                 }
                                 Text(if (permissionGranted) "Permission granted. This does not mean filtering is running." else "Grant permission to allow Android local VPN use.", color = Muted)
-                                Button(onClick = { if (permissionGranted) showEngineInfo = true else onRequestPermission() }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(if (permissionGranted) "View engine status" else "Grant VPN permission")
+                                Button(
+                                    onClick = { if (permissionGranted) showEngineInfo = true else onRequestPermission() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (permissionGranted) "Permission granted" else "Grant VPN permission")
                                 }
                             }
                         }
