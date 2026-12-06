@@ -75,7 +75,7 @@ class AdzeroVpnService : VpnService() {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putInt("filter_domain_count", activeDomainCount)
                 .putString("filter_source", blocklist.source)
-                .putBoolean("filter_enabled", enabledCategories.isNotEmpty() && blocklist.domains.isNotEmpty())
+                .putBoolean("filter_enabled", enabledCategories.isNotEmpty() && activeDomainCount > 0)
                 .apply()
 
             val dnsAddress = InetAddress.getByName(DNS_IP)
