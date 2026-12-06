@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
+import android.content.Context
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -25,6 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,6 +37,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Switch
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +49,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -103,250 +115,150 @@ private fun ADZEROTheme(content: @androidx.compose.runtime.Composable () -> Unit
     )
 }
 
+private enum class DashboardTab { HOME, PROTECTION, ACTIVITY, SETTINGS }
+
 @androidx.compose.runtime.Composable
-private fun DashboardScreen(
-    permissionGranted: Boolean,
-    onRequestPermission: () -> Unit
-) {
-    var showSettings by remember { mutableStateOf(false) }
-    var showPermissionInfo by remember { mutableStateOf(false) }
+private fun DashboardScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val prefs = remember { context.getSharedPreferences("adzero_preferences", Context.MODE_PRIVATE) }
+    var tab by remember { mutableStateOf(DashboardTab.HOME) }
+    var ads by remember { mutableStateOf(prefs.getBoolean("ads", true)) }
+    var tracking by remember { mutableStateOf(prefs.getBoolean("tracking", true)) }
+    var malware by remember { mutableStateOf(prefs.getBoolean("malware", true)) }
+    var phishing by remember { mutableStateOf(prefs.getBoolean("phishing", true)) }
+    var diagnostics by remember { mutableStateOf(prefs.getBoolean("diagnostics", false)) }
+    var showEngineInfo by remember { mutableStateOf(false) }
 
-    if (showSettings) {
-        AlertDialog(
-            onDismissRequest = { showSettings = false },
-            title = { Text("ADZERO settings") },
-            text = {
-                Text("Protection is not available yet. DNS filtering, filter lists, and VPN controls are still under development. No traffic is being filtered.")
-            },
-            confirmButton = {
-                Button(onClick = { showSettings = false }) { Text("Close") }
-            },
-            containerColor = Panel,
-            titleContentColor = White,
-            textContentColor = Muted
-        )
-    }
+    if (showEngineInfo) AlertDialog(
+        onDismissRequest = { showEngineInfo = false },
+        title = { Text("Protection engine unavailable") },
+        text = { Text("The DNS policy engine is under development. Packet forwarding and the complete VPN lifecycle are not ready. ADZERO has not started a VPN and is not filtering traffic.") },
+        confirmButton = { Button(onClick = { showEngineInfo = false }) { Text("Close") } },
+        containerColor = Panel, titleContentColor = White, textContentColor = Muted
+    )
 
-    if (showPermissionInfo) {
-        AlertDialog(
-            onDismissRequest = { showPermissionInfo = false },
-            title = { Text("VPN permission granted") },
-            text = {
-                Text("Android permission is ready, but ADZERO's traffic-filtering engine is not implemented. Your device is not protected by ADZERO yet.")
-            },
-            confirmButton = {
-                Button(onClick = { showPermissionInfo = false }) { Text("Got it") }
-            },
-            containerColor = Panel,
-            titleContentColor = White,
-            textContentColor = Muted
-        )
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Night
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 22.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
-        ) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Night) {
+        Column(Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        text = "ADZERO",
-                        color = White,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 2.sp
-                    )
-                    Text(
-                        text = "YOUR SPACE. YOUR CONTROL.",
-                        color = Muted,
-                        fontSize = 10.sp,
-                        letterSpacing = 1.6.sp
-                    )
+                Column {
+                    Text("ADZERO", color = White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("YOUR SPACE. YOUR CONTROL.", color = Muted, fontSize = 10.sp, letterSpacing = 1.6.sp)
                 }
-                IconButton(
-                    onClick = { showSettings = true },
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(PanelAlt, CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Tune,
-                        contentDescription = "Open settings",
-                        tint = Cyan
-                    )
+                IconButton(onClick = { tab = DashboardTab.SETTINGS }) {
+                    Icon(Icons.Outlined.Tune, contentDescription = "Open settings", tint = Cyan)
                 }
             }
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 22.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(174.dp)
-                        .background(PanelAlt, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(142.dp)
-                            .background(Panel, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Security,
-                            contentDescription = "ADZERO shield",
-                            tint = Cyan,
-                            modifier = Modifier.size(66.dp)
-                        )
+                when (tab) {
+                    DashboardTab.HOME -> {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.size(166.dp).background(PanelAlt, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.Security, contentDescription = "Protection inactive", tint = Cyan, modifier = Modifier.size(66.dp))
+                            }
+                            Text("ENGINE NOT ACTIVE", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Your device is not being filtered.", color = Muted)
+                            Button(onClick = { showEngineInfo = true }) { Text("Why protection is unavailable") }
+                        }
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = Cyan)
+                                    Text("  VPN permission", color = White, fontWeight = FontWeight.SemiBold)
+                                }
+                                Text(if (permissionGranted) "Permission granted. This does not mean filtering is running." else "Grant permission to allow Android local VPN use.", color = Muted)
+                                Button(onClick = { if (permissionGranted) showEngineInfo = true else onRequestPermission() }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (permissionGranted) "View engine status" else "Grant VPN permission")
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            InfoTile(Modifier.weight(1f), "BLOCKED", "—", "Filtering inactive")
+                            InfoTile(Modifier.weight(1f), "FILTER LISTS", "0", "Not installed")
+                        }
+                        Button(onClick = { tab = DashboardTab.PROTECTION }, modifier = Modifier.fillMaxWidth()) { Text("Configure protection") }
+                    }
+                    DashboardTab.PROTECTION -> {
+                        Text("Protection", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("Preferences are stored locally. They do not filter traffic until the engine is ready.", color = Muted)
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PreferenceSwitch("Advertising domains", "Known ad network domains", ads) { ads = it; prefs.edit().putBoolean("ads", it).apply() }
+                                HorizontalDivider(color = PanelAlt)
+                                PreferenceSwitch("Tracking domains", "Known tracking domains", tracking) { tracking = it; prefs.edit().putBoolean("tracking", it).apply() }
+                                HorizontalDivider(color = PanelAlt)
+                                PreferenceSwitch("Malware domains", "Known malicious domains", malware) { malware = it; prefs.edit().putBoolean("malware", it).apply() }
+                                HorizontalDivider(color = PanelAlt)
+                                PreferenceSwitch("Phishing domains", "Known phishing domains", phishing) { phishing = it; prefs.edit().putBoolean("phishing", it).apply() }
+                            }
+                        }
+                        Button(onClick = { showEngineInfo = true }, modifier = Modifier.fillMaxWidth()) { Text("Engine status") }
+                    }
+                    DashboardTab.ACTIVITY -> {
+                        Text("Activity & diagnostics", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("No filtering activity yet", color = White, fontWeight = FontWeight.Bold)
+                                Text("ADZERO has not started a VPN session. Block counts and traffic statistics are unavailable.", color = Muted)
+                                Text("Diagnostics sharing: ${if (diagnostics) "Enabled" else "Disabled"}", color = Cyan)
+                                Button(onClick = {
+                                    clipboard.setText(AnnotatedString("ADZERO diagnostics\nVersion: 0.1.0\nVPN permission: ${if (permissionGranted) "granted" else "not granted"}\nEngine: inactive\nTraffic filtering: not implemented\nDiagnostics sharing: ${if (diagnostics) "enabled" else "disabled"}"))
+                                    Toast.makeText(context, "Diagnostic summary copied", Toast.LENGTH_SHORT).show()
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Copy diagnostic summary") }
+                            }
+                        }
+                    }
+                    DashboardTab.SETTINGS -> {
+                        Text("Settings", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                PreferenceSwitch("Diagnostics sharing", "Local copy only; nothing is uploaded", diagnostics) { diagnostics = it; prefs.edit().putBoolean("diagnostics", it).apply() }
+                                HorizontalDivider(color = PanelAlt)
+                                Text("Privacy", color = White, fontWeight = FontWeight.SemiBold)
+                                Text("No account or remote traffic tunnel is configured.", color = Muted)
+                                Text("VPN mode", color = White, fontWeight = FontWeight.SemiBold)
+                                Text("On-device Android VPN. It will not start until safe packet forwarding is implemented.", color = Muted)
+                                Text("Version 0.1.0 • Early access", color = Muted)
+                            }
+                        }
+                        Button(onClick = { showEngineInfo = true }, modifier = Modifier.fillMaxWidth()) { Text("Engine lifecycle status") }
                     }
                 }
-                Spacer(modifier = Modifier.height(18.dp))
-                Text(
-                    text = "ENGINE NOT ACTIVE",
-                    color = White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-                Text(
-                    text = "Your device is not being filtered yet.",
-                    color = Muted,
-                    fontSize = 13.sp
-                )
+                Text("ADZERO  •  EARLY ACCESS  •  v0.1.0", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Panel)
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.Lock,
-                            contentDescription = null,
-                            tint = Cyan
-                        )
-                        Text(
-                            text = "  VPN permission",
-                            color = White,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Text(
-                        text = if (permissionGranted) {
-                            "Permission granted. Traffic filtering is not implemented yet."
-                        } else {
-                            "ADZERO will use Android's local VPN API for on-device filtering. No remote VPN server is planned."
-                        },
-                        color = Muted,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp
+            NavigationBar(containerColor = Panel) {
+                val tabs = listOf(DashboardTab.HOME, DashboardTab.PROTECTION, DashboardTab.ACTIVITY, DashboardTab.SETTINGS)
+                val icons = listOf(Icons.Outlined.Home, Icons.Outlined.Security, Icons.Outlined.BugReport, Icons.Outlined.Settings)
+                tabs.forEachIndexed { index, item ->
+                    NavigationBarItem(
+                        selected = tab == item,
+                        onClick = { tab = item },
+                        icon = { Icon(icons[index], contentDescription = item.name) },
+                        label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }) }
                     )
-                    Button(
-                        onClick = {
-                            if (permissionGranted) showPermissionInfo = true
-                            else onRequestPermission()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Cyan,
-                            contentColor = Night
-                        ),
-                        shape = RoundedCornerShape(13.dp)
-                    ) {
-                        Text(
-                            text = if (permissionGranted) {
-                                "View permission status"
-                            } else {
-                                "Review VPN permission"
-                            },
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                InfoTile(
-                    modifier = Modifier.weight(1f),
-                    title = "BLOCKED",
-                    value = "—",
-                    note = "Engine pending"
-                )
-                InfoTile(
-                    modifier = Modifier.weight(1f),
-                    title = "FILTER LISTS",
-                    value = "0",
-                    note = "Not installed"
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = "ADZERO  •  EARLY ACCESS  •  v0.1.0",
-                modifier = Modifier.fillMaxWidth(),
-                color = Muted,
-                fontSize = 10.sp,
-                letterSpacing = 1.sp
-            )
         }
     }
 }
 
 @androidx.compose.runtime.Composable
-private fun InfoTile(
-    modifier: Modifier = Modifier,
-    title: String,
-    value: String,
-    note: String
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = title,
-                color = Muted,
-                fontSize = 10.sp,
-                letterSpacing = 1.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = value,
-                color = White,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = note,
-                color = Muted,
-                fontSize = 11.sp
-            )
+private fun PreferenceSwitch(title: String, description: String, checked: Boolean, onChanged: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = White, fontWeight = FontWeight.SemiBold)
+            Text(description, color = Muted, fontSize = 12.sp)
         }
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChanged)
     }
 }
+
