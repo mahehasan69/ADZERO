@@ -160,7 +160,7 @@ object MissedAdIntelligence {
     }
 
     private fun copyScreenshot(context: Context, uri: Uri): String {
-        val file = File(context.filesDir, "missed-ad-${UUID.randomUUID()}.jpg")
+        val file = File(context.filesDir, "missed-ad-${UUID.randomUUID()}.image")
         val temp = File(file.parentFile, file.name + ".tmp")
         try {
             context.contentResolver.openInputStream(uri).use { input ->
