@@ -7,6 +7,7 @@ import java.net.URL
 
 data class DnsBlocklistLoadResult(
     val domains: Set<String>,
+    val allowedDomains: Set<String>,
     val source: String,
     val updated: Boolean,
     val warning: String? = null
@@ -24,7 +25,7 @@ object DnsBlocklistRepository {
         val cache = File(context.filesDir, CACHE_FILE)
         if (cache.exists() && System.currentTimeMillis() - cache.lastModified() < MAX_AGE_MS) {
             val cached = parseCached(cache)
-            if (cached != null) return DnsBlocklistLoadResult(cached, "AdGuard DNS filter (cached)", false)
+            if (cached != null) return DnsBlocklistLoadResult(cached.blockedDomains, cached.allowedDomains, "AdGuard DNS filter (cached)", false)
         }
 
         return try {
@@ -37,22 +38,22 @@ object DnsBlocklistRepository {
             temporary.writeText(text, Charsets.UTF_8)
             if (cache.exists() && !cache.delete()) error("Could not replace old blocklist cache")
             if (!temporary.renameTo(cache)) error("Could not save the new blocklist cache")
-            DnsBlocklistLoadResult(parsed.blockedDomains, "AdGuard DNS filter", true)
+            DnsBlocklistLoadResult(parsed.blockedDomains, parsed.allowedDomains, "AdGuard DNS filter", true)
         } catch (error: Exception) {
             val cached = if (cache.exists()) parseCached(cache) else null
             if (cached != null) {
-                DnsBlocklistLoadResult(cached, "AdGuard DNS filter (last known-good cache)", false,
+                DnsBlocklistLoadResult(cached.blockedDomains, cached.allowedDomains, "AdGuard DNS filter (last known-good cache)", false,
                     "Update failed; using the previously downloaded list")
             } else {
-                DnsBlocklistLoadResult(emptySet(), "No filter list loaded", false,
+                DnsBlocklistLoadResult(emptySet(), emptySet(), "No filter list loaded", false,
                     "Blocklist download failed: ${error.message ?: error.javaClass.simpleName}")
             }
         }
     }
 
-    private fun parseCached(file: File): Set<String>? = try {
+    private fun parseCached(file: File): ParsedDnsBlocklist? = try {
         val parsed = DnsBlocklistParser.parse(file.readText(Charsets.UTF_8))
-        parsed.blockedDomains.takeIf { it.size >= MIN_VALID_DOMAINS }
+        parsed.takeIf { it.blockedDomains.size >= MIN_VALID_DOMAINS }
     } catch (_: Exception) {
         null
     }
