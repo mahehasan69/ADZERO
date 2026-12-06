@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -199,15 +201,36 @@ private fun AuthScreen(onAuthenticated: (String) -> Unit) {
                         scope.launch {
                             try {
                                 val manager = CredentialManager.create(context)
-                                val option = GetGoogleIdOption.Builder().setServerClientId(googleClientId)
-                                    .setFilterByAuthorizedAccounts(false).setAutoSelectEnabled(false).build()
-                                val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-                                val credential = manager.getCredential(context, request).credential
+                                val credential = try {
+                                    val option = GetGoogleIdOption.Builder()
+                                        .setServerClientId(googleClientId)
+                                        .setFilterByAuthorizedAccounts(false)
+                                        .setAutoSelectEnabled(false)
+                                        .build()
+                                    val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                                    manager.getCredential(context, request).credential
+                                } catch (_: NoCredentialException) {
+                                    // Fall back to the explicit Google button account chooser.
+                                    val signInOption = GetSignInWithGoogleOption.Builder(googleClientId).build()
+                                    val signInRequest = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
+                                    manager.getCredential(context, signInRequest).credential
+                                }
                                 if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                                     val google = GoogleIdTokenCredential.createFrom(credential.data)
-                                    onAuthenticated(AuthApi.googleAuth(google.idToken).getString("token"))
-                                } else error = "Google returned an unsupported credential."
-                            } catch (e: Exception) { error = e.message ?: "Google sign-in failed or was cancelled." }
+                                    val auth = AuthApi.googleAuth(google.idToken)
+                                    onAuthenticated(auth.getString("token"))
+                                } else {
+                                    error = "Google sign-in returned an unsupported credential. Please try again."
+                                }
+                            } catch (e: androidx.credentials.GetCredentialException) {
+                                error = when (e) {
+                                    is androidx.credentials.GetCancellationException -> "Google sign-in was cancelled."
+                                    is NoCredentialException -> "No Google account is available. Add a Google account to this phone and try again."
+                                    else -> "Google sign-in error: ${e.javaClass.simpleName}. Check Google Play services and try again."
+                                }
+                            } catch (e: Exception) {
+                                error = e.message?.takeIf { it.isNotBlank() } ?: "Google sign-in failed. Check your internet connection and try again."
+                            }
                             finally { busy = false }
                         }
                     }, enabled = !busy && googleEnabled, modifier = Modifier.fillMaxWidth(),
