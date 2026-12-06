@@ -18,7 +18,7 @@ ADZERO is an all-in-one Android protection project built around transparent, use
 ### Current code
 - Kotlin / Jetpack Compose dashboard.
 - Explicit Android VPN consent request flow.
-- Safe VPN service entry point that deliberately does not establish a TUN interface yet.
+- DNS-only IPv4 VPN relay using a synthetic DNS address; it does not route ordinary application traffic through the tunnel.
 - Deterministic domain policy with allowlist precedence and label-boundary-safe matching.
 - Strict single-question DNS query parser with EDNS(0) validation.
 - DNS filter decision layer: BLOCK / FORWARD / DROP.
@@ -30,11 +30,11 @@ ADZERO is an all-in-one Android protection project built around transparent, use
 ### Important limitations
 - DNS filtering cannot reliably distinguish ads from normal content when both use the same host.
 - YouTube, Facebook, Instagram and other services may serve ads from shared or first-party infrastructure. Complete ad removal inside their official apps cannot be promised.
-- ADZERO does not yet connect the upstream client to a live VPN service. The socket-protection callback must be wired to Android `VpnService.protect(socket)` during integration.
+- The current DNS-only service wires the upstream client's socket-protection callback to Android `VpnService.protect(socket)`. It is an early IPv4/UDP relay, not a complete device traffic VPN.
 - ADZERO does not yet have a production resolver selection/settings screen or TCP fallback for truncated UDP DNS responses.
 - ADZERO will not decrypt HTTPS traffic, install user certificates, bypass app security, tamper with app binaries, or interfere with platform security controls.
 - Android generally allows only one active VPN service at a time. ADZERO must explain conflicts with other VPN apps rather than silently taking over.
-- The VPN service intentionally does not establish a TUN interface until safe packet forwarding is implemented; starting an incomplete tunnel could interrupt connectivity.
+- The current TUN only routes DNS requests to the synthetic resolver. IPv6 DNS, DNS-over-TCP, general traffic forwarding, UDP truncation fallback and production blocklists remain incomplete.
 
 ## Planned technology
 - Kotlin and Jetpack Compose
@@ -47,7 +47,7 @@ ADZERO is an all-in-one Android protection project built around transparent, use
 1. Android foundation and explicit VPN consent.
 2. DNS parser/serializer and deterministic domain-policy tests.
 3. Safe upstream DNS forwarding and malformed-packet handling.
-4. Integrate the tested DNS engine with `VpnService`.
+4. Integrate the tested DNS engine with `VpnService` (early IPv4/UDP DNS-only relay implemented; full validation and device testing remain).
 5. Add trusted blocklist updates, allowlists and category controls.
 6. Add app-level controls, diagnostics and local statistics.
 7. Test connectivity, battery use, IPv4/IPv6, DNS failures and VPN conflicts.
