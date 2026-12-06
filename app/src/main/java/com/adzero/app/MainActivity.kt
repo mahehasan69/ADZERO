@@ -304,13 +304,13 @@ private fun DashboardScreen(
                                 Text("No account or remote traffic tunnel is configured.", color = Muted)
                                 Text("VPN mode", color = White, fontWeight = FontWeight.SemiBold)
                                 Text("On-device DNS-only IPv4/UDP VPN relay. Ordinary app traffic is not routed through the tunnel.", color = Muted)
-                                Text("Version 0.3.0 • Early access", color = Muted)
+                                Text("Version 0.4.0 • Early access", color = Muted)
                             }
                         }
                         Button(onClick = { showEngineInfo = true }, modifier = Modifier.fillMaxWidth()) { Text("Engine lifecycle status") }
                     }
                 }
-                Text("ADZERO  •  EARLY ACCESS  •  v0.3.0", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                Text("ADZERO  •  EARLY ACCESS  •  v0.4.0", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
             }
 
             NavigationBar(containerColor = Panel) {
