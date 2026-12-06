@@ -48,10 +48,16 @@ class AdzeroVpnService : VpnService() {
             return START_NOT_STICKY
         }
         stopping.set(false)
-        startInForeground()
+        try {
+            startInForeground()
+        } catch (t: Throwable) {
+            saveState("ERROR", "Could not start foreground VPN service: ${t.message ?: t.javaClass.simpleName}")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         saveState("STARTING", "Preparing local DNS relay")
         worker = Thread({ runTunnel() }, "ADZERO-DNS-Relay").also { it.start() }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun runTunnel() {
