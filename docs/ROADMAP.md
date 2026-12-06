@@ -13,11 +13,12 @@ Product direction: **all-in-one, local-first Android protection** — ad/tracker
 - [x] Initial dark dashboard that clearly says protection is not active.
 - [x] Explicit Android VPN consent request flow.
 - [x] Declare a VPN service entry point.
-- [x] Keep the VPN service from establishing an unsafe, non-forwarding TUN tunnel.
+- [x] Start a DNS-only IPv4/UDP TUN relay without routing ordinary application traffic through it.
 - [x] Add GitHub Actions JVM-test and debug-APK workflow.
 - [x] Verify CI unit tests and debug APK assembly.
 - [ ] Device verification on a physical Android phone.
-- [ ] Foreground notification and real service lifecycle (only when packet forwarding is ready).
+- [x] Foreground notification and service start/stop lifecycle for the DNS-only relay.
+- [ ] Physical-device lifecycle and connectivity verification.
 
 ## Milestone 2 — DNS engine (test harness first)
 - [x] Deterministic domain-policy matcher.
@@ -35,13 +36,17 @@ Product direction: **all-in-one, local-first Android protection** — ad/tracker
 - [ ] Fuzz tests and broader malformed-packet coverage.
 - [ ] Resolver configuration UI and secure defaults.
 
-## Milestone 3 — VPN integration
-- [ ] Safe packet routing and DNS interception.
-- [ ] Wire upstream socket protection to Android `VpnService.protect()`.
-- [ ] IPv4 support and leak/connectivity tests.
+## Milestone 3 — VPN integration (early DNS-only relay)
+- [x] Establish a TUN interface routing only the synthetic DNS server address.
+- [x] Intercept IPv4/UDP DNS requests and reconstruct replies.
+- [x] Wire upstream socket protection to Android `VpnService.protect()`.
+- [ ] IPv4 packet checksum validation and malformed-packet regression tests.
+- [ ] DNS-over-TCP and truncated-response fallback.
+- [ ] IPv6 support and leak/connectivity tests.
 - [ ] Explicit handling of other active VPNs.
 - [ ] Network-change and process-restart tests.
-- [ ] Verify non-DNS traffic is routed without being dropped.
+- [x] Keep ordinary non-DNS traffic outside the narrow DNS-only route.
+- [ ] Expand routing only after safe forwarding is implemented and tested.
 
 ## Milestone 4 — all-in-one protection
 - [ ] Advertising and tracking filter categories.
