@@ -1,6 +1,6 @@
-# ADZERO architecture (initial proposal)
+# ADZERO architecture
 
-## Data path
+## Intended data path
 
 Android app UI
   -> explicit user VPN consent
@@ -8,32 +8,52 @@ Android app UI
   -> packet reader / IP+UDP parser
   -> DNS query parser
   -> policy engine (allowlist first, then blocklist)
-  -> upstream DNS resolver
-  -> DNS response builder
+  -> protected upstream DNS resolver for allowed/unlisted queries
+  -> DNS response builder / response validator
   -> packet writer
 
-This is a local DNS-filtering design, not a remote VPN service. Non-DNS traffic must be routed safely and correctly; the implementation must not simply drop it. The first milestone should prove packet handling in a test harness before connecting it to the Android VPN.
+This is a local DNS-filtering design, not a remote VPN service. Non-DNS traffic must be routed safely and correctly; the implementation must not simply drop it. The current DNS engine is isolated and tested, but it is not yet connected to a TUN interface.
+
+## Implemented DNS core
+
+- Strict parser for standard single-question DNS queries.
+- Optional single EDNS(0) OPT record is validated; malformed options are rejected.
+- Domain policy has allowlist precedence and label-boundary-safe matching.
+- Filter result is explicit: BLOCK produces a local NXDOMAIN response, ALLOW/NO_MATCH must be forwarded, malformed requests are dropped.
+- Upstream response envelope validation checks transaction ID, QR/opcode/reserved flags, question count and exact question bytes.
+- UDP upstream client requires a caller-provided socket-protection callback and resolver address; Android integration must pass `VpnService.protect(socket)` before connecting/sending.
+- The upstream client has finite timeouts and explicit errors for protection denial, timeout, invalid response, truncation and I/O failure.
+- No default third-party DNS provider is silently selected.
+
+## Integration gates
+
+- The VPN service must never start a TUN interface until every packet has a safe route.
+- DNS packets need correct IP/UDP parsing, checksums, transaction mapping and response reconstruction.
+- All non-DNS packets must be routed correctly; never silently drop them.
+- A truncated UDP DNS response must be handled explicitly; TCP fallback is not implemented yet.
+- IPv4 first; add IPv6 only after dedicated parsing and routing tests.
+- The app must report OFF/ERROR if tunnel startup or upstream forwarding fails.
+- Do not claim protection is active until end-to-end device tests pass.
 
 ## Safety and correctness requirements
 - Parse packet lengths, headers, checksums, compression pointers, and transaction IDs defensively.
 - Reject malformed packets without crashing the service.
 - Preserve DNS response semantics and handle A, AAAA, and unsupported record types predictably.
 - Avoid DNS leaks where the product claims filtering is active; clearly report resolver failures.
-- Support IPv4 first, then add IPv6 only after dedicated tests.
 - Use bounded buffers and timeouts; avoid unbounded queues.
 - Never log queried domain names by default.
 - Keep an emergency pause / stop control available from the app and notification.
-- On startup failure, show protection as OFF rather than implying the device is protected.
 
 ## Advertising limitations
 DNS blocking only operates at hostname level. It cannot reliably remove ads delivered from the same hostname as wanted content, nor can it identify sponsored posts embedded in a social feed. HTTPS payload inspection is out of scope. Platform-specific app modifications, certificate interception, and security bypasses are out of scope.
 
 ## VPN coexistence
-Android normally permits one active VPN at a time. ADZERO cannot coexist as a second independent VPN with MINDFUL or another VPN. The app should detect/report the conflict where possible and let the user choose which VPN to use. No automatic takeover or deceptive reconnect loop.
+Android normally permits one active VPN at a time. ADZERO cannot coexist as a second independent VPN with another VPN. The app should detect/report the conflict where possible and let the user choose which VPN to use. No automatic takeover or deceptive reconnect loop.
 
 ## Testing gates
 1. Pure unit tests for DNS parsing and policy decisions.
-2. Fuzz and malformed-input tests for packet parsers.
-3. Integration tests against a controlled local DNS test server.
-4. Device tests for VPN consent, start/stop, reconnect, network changes, and notification controls.
-5. Regression tests proving allowed domains resolve and blocked domains return the configured block response.
+2. Unit tests for response validation and a controlled local UDP DNS test server.
+3. Fuzz and malformed-input tests for packet parsers.
+4. Integration tests for VPN routing and DNS forwarding.
+5. Device tests for VPN consent, start/stop, network changes and notification controls.
+6. Regression tests proving allowed domains resolve and blocked domains return the configured block response.
