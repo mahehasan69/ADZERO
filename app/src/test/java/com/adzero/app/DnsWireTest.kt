@@ -109,9 +109,13 @@ class DnsWireTest {
         assertNull(DnsWire.parseQuery(trailing))
     }
 
-    @Test fun rejectsUnsupportedOpcodeAndNonInternetClass() {
+    @Test fun rejectsUnsupportedOpcodeReservedBitAndNonInternetClass() {
         val opcode = query(flags = 0x0900)
         assertNull(DnsWire.parseQuery(opcode))
+
+        val reservedBit = query()
+        reservedBit[2] = (reservedBit[2].toInt() or 0x40).toByte()
+        assertNull(DnsWire.parseQuery(reservedBit))
 
         val otherClass = query()
         otherClass[otherClass.size - 1] = 3
