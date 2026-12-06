@@ -32,7 +32,19 @@ class DnsBlocklistParserTest {
             ||*.wild.example^
             /tracking.*/
             ||bad..example^
-            ||good.example^$third-party
+            ||good.example^${'
+        """.trimIndent())
+        assertEquals(emptySet<String>(), parsed.blockedDomains)
+        assertEquals(4, parsed.ignoredRules)
+    }
+
+    @Test fun matchingIsCaseNormalized() {
+        val parsed = DnsBlocklistParser.parse("||ADS.Example^")
+        assertFalse(parsed.blockedDomains.contains("ADS.Example"))
+        assertEquals(setOf("ads.example"), parsed.blockedDomains)
+    }
+}
+}third-party
         """.trimIndent())
         assertEquals(emptySet<String>(), parsed.blockedDomains)
         assertEquals(4, parsed.ignoredRules)
