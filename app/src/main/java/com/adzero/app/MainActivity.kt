@@ -160,9 +160,24 @@ private fun DashboardScreen(
 
     if (showEngineInfo) AlertDialog(
         onDismissRequest = { showEngineInfo = false },
-        title = { Text("Protection engine unavailable") },
-        text = { Text("ADZERO now has a DNS-only relay. When running, DNS requests are forwarded through Cloudflare DNS (1.1.1.1). No ad, tracker, malware or phishing blocklists are installed yet, so this is not full ad blocking.") },
-        confirmButton = { Button(onClick = { showEngineInfo = false }) { Text("Close") } },
+        title = { Text("ADZERO engine status") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("State: $engineState", color = Cyan, fontWeight = FontWeight.Bold)
+                Text(engineDetail, color = White)
+                Text("DNS-only relay. Blocklists are not installed yet, so ad/tracker/malware filtering is not active.", color = Muted)
+            }
+        },
+        confirmButton = {
+            if (permissionGranted && engineState != "RUNNING" && engineState != "STARTING") {
+                Button(onClick = { showEngineInfo = false; onStartProtection() }) { Text("Retry start") }
+            } else {
+                Button(onClick = { showEngineInfo = false }) { Text("Close") }
+            }
+        },
+        dismissButton = {
+            Button(onClick = { showEngineInfo = false }) { Text("Dismiss") }
+        },
         containerColor = Panel, titleContentColor = White, textContentColor = Muted
     )
 
@@ -225,11 +240,16 @@ private fun DashboardScreen(
                                     Text("  VPN permission", color = White, fontWeight = FontWeight.SemiBold)
                                 }
                                 Text(if (permissionGranted) "Permission granted. This does not mean filtering is running." else "Grant permission to allow Android local VPN use.", color = Muted)
-                                Button(
-                                    onClick = { if (permissionGranted) showEngineInfo = true else onRequestPermission() },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(if (permissionGranted) "Permission granted" else "Grant VPN permission")
+                                Text(
+                                    if (permissionGranted) "Permission granted — use the main Start button to launch the DNS relay."
+                                    else "VPN permission is required before the relay can start.",
+                                    color = if (permissionGranted) Cyan else Muted,
+                                    fontSize = 13.sp
+                                )
+                                if (!permissionGranted) {
+                                    Button(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Grant VPN permission")
+                                    }
                                 }
                             }
                         }
