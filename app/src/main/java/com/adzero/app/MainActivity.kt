@@ -151,10 +151,7 @@ private fun DashboardScreen(
     val clipboard = LocalClipboardManager.current
     val prefs = remember { context.getSharedPreferences("adzero_preferences", Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf(DashboardTab.HOME) }
-    var ads by remember { mutableStateOf(prefs.getBoolean("ads", true)) }
-    var tracking by remember { mutableStateOf(prefs.getBoolean("tracking", true)) }
-    var malware by remember { mutableStateOf(prefs.getBoolean("malware", true)) }
-    var phishing by remember { mutableStateOf(prefs.getBoolean("phishing", true)) }
+    var adsTracking by remember { mutableStateOf(prefs.getBoolean("ads_tracking", true)) }
     var diagnostics by remember { mutableStateOf(prefs.getBoolean("diagnostics", false)) }
     var showEngineInfo by remember { mutableStateOf(false) }
 
@@ -165,7 +162,7 @@ private fun DashboardScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("State: $engineState", color = Cyan, fontWeight = FontWeight.Bold)
                 Text(engineDetail, color = White)
-                Text("DNS-only relay. Blocklists are not installed yet, so ad/tracker/malware filtering is not active.", color = Muted)
+                Text("DNS-only IPv4/UDP relay. Ads-and-trackers filtering is active only when a valid DNS filter list is loaded and enabled.", color = Muted)
             }
         },
         confirmButton = {
@@ -212,8 +209,7 @@ private fun DashboardScreen(
                                 color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold
                             )
                             Text(
-                                if (engineState == "RUNNING") "DNS relay is active. Filtering lists are not installed yet."
-                                else engineDetail,
+                                engineDetail,
                                 color = Muted
                             )
                             Button(
@@ -261,22 +257,22 @@ private fun DashboardScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             InfoTile(Modifier.weight(1f), "BLOCKED", "—", "Filtering inactive")
-                            InfoTile(Modifier.weight(1f), "FILTER LISTS", "0", "Not installed")
+                            InfoTile(Modifier.weight(1f), "FILTER RULES", enginePrefs.getInt("filter_domain_count", 0).toString(), "Last loaded DNS rules")
                         }
                         Button(onClick = { tab = DashboardTab.PROTECTION }, modifier = Modifier.fillMaxWidth()) { Text("Configure protection") }
                     }
                     DashboardTab.PROTECTION -> {
                         Text("Protection", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        Text("Preferences are stored locally. They do not filter traffic until the engine is ready.", color = Muted)
+                        Text("The current AdGuard DNS filter combines advertising and tracking rules. Changes take effect the next time you start the DNS relay.", color = Muted)
                         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PreferenceSwitch("Advertising domains", "Known ad network domains", ads) { ads = it; prefs.edit().putBoolean("ads", it).apply() }
+                                PreferenceSwitch("Ads & trackers", "Community-maintained DNS filter", adsTracking) {
+                                    adsTracking = it
+                                    prefs.edit().putBoolean("ads_tracking", it).apply()
+                                }
                                 HorizontalDivider(color = PanelAlt)
-                                PreferenceSwitch("Tracking domains", "Known tracking domains", tracking) { tracking = it; prefs.edit().putBoolean("tracking", it).apply() }
-                                HorizontalDivider(color = PanelAlt)
-                                PreferenceSwitch("Malware domains", "Known malicious domains", malware) { malware = it; prefs.edit().putBoolean("malware", it).apply() }
-                                HorizontalDivider(color = PanelAlt)
-                                PreferenceSwitch("Phishing domains", "Known phishing domains", phishing) { phishing = it; prefs.edit().putBoolean("phishing", it).apply() }
+                                Text("Malware and phishing lists are not integrated yet. These protections are not active.", color = Muted, fontSize = 13.sp)
+                                Text("Filter source: AdGuard DNS filter", color = Cyan, fontSize = 12.sp)
                             }
                         }
                         Button(onClick = { showEngineInfo = true }, modifier = Modifier.fillMaxWidth()) { Text("Engine status") }
@@ -286,10 +282,10 @@ private fun DashboardScreen(
                         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
                             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text("No filtering activity yet", color = White, fontWeight = FontWeight.Bold)
-                                Text("ADZERO has not started a VPN session. Block counts and traffic statistics are unavailable.", color = Muted)
+                                Text("DNS block counters and traffic statistics are not implemented yet. No blocked totals are fabricated.", color = Muted)
                                 Text("Diagnostics sharing: ${if (diagnostics) "Enabled" else "Disabled"}", color = Cyan)
                                 Button(onClick = {
-                                    clipboard.setText(AnnotatedString("ADZERO diagnostics\nVersion: 0.1.0\nVPN permission: ${if (permissionGranted) "granted" else "not granted"}\nEngine: inactive\nTraffic filtering: not implemented\nDiagnostics sharing: ${if (diagnostics) "enabled" else "disabled"}"))
+                                    clipboard.setText(AnnotatedString("ADZERO diagnostics\nVersion: 0.3.0\nVPN permission: ${if (permissionGranted) "granted" else "not granted"}\nEngine: \${engineState}\nEngine detail: \${engineDetail}\nDNS filter rules: \${enginePrefs.getInt("filter_domain_count", 0)}\nDiagnostics sharing: ${if (diagnostics) "enabled" else "disabled"}"))
                                     Toast.makeText(context, "Diagnostic summary copied", Toast.LENGTH_SHORT).show()
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Copy diagnostic summary") }
                             }
@@ -304,14 +300,14 @@ private fun DashboardScreen(
                                 Text("Privacy", color = White, fontWeight = FontWeight.SemiBold)
                                 Text("No account or remote traffic tunnel is configured.", color = Muted)
                                 Text("VPN mode", color = White, fontWeight = FontWeight.SemiBold)
-                                Text("On-device Android VPN. It will not start until safe packet forwarding is implemented.", color = Muted)
-                                Text("Version 0.1.0 • Early access", color = Muted)
+                                Text("On-device DNS-only IPv4/UDP VPN relay. Ordinary app traffic is not routed through the tunnel.", color = Muted)
+                                Text("Version 0.3.0 • Early access", color = Muted)
                             }
                         }
                         Button(onClick = { showEngineInfo = true }, modifier = Modifier.fillMaxWidth()) { Text("Engine lifecycle status") }
                     }
                 }
-                Text("ADZERO  •  EARLY ACCESS  •  v0.2.0", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                Text("ADZERO  •  EARLY ACCESS  •  v0.3.0", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
             }
 
             NavigationBar(containerColor = Panel) {
