@@ -16,7 +16,8 @@ data class DnsQuestion(
     val hostname: String,
     val recordType: Int,
     val recordClass: Int,
-    internal val questionBytes: ByteArray
+    internal val questionBytes: ByteArray,
+    internal val queryBytes: ByteArray
 )
 
 object DnsWire {
@@ -111,7 +112,7 @@ object DnsWire {
         // The response contains the question section only; the request OPT
         // record is not copied because this response advertises no EDNS data.
         val question = message.copyOfRange(HEADER_SIZE, questionEnd)
-        return DnsQuestion(id, flags, hostname, qtype, qclass, question)
+        return DnsQuestion(id, flags, hostname, qtype, qclass, question, message.copyOf())
     }
 
     /**
