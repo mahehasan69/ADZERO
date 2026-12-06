@@ -66,12 +66,18 @@ object MissedAdIntelligence {
         val items = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_EVIDENCE, "[]") ?: "[]")
         val latest = LinkedHashMap<String, Long>()
+        val fresh = JSONArray()
         for (i in 0 until items.length()) {
             val item = items.optJSONObject(i) ?: continue
             val host = normalizeDomain(item.optString("hostname")) ?: continue
             val timestamp = item.optLong("timestamp", 0L)
-            if (now - timestamp in 0..WINDOW_MS) latest[host] = maxOf(latest[host] ?: 0L, timestamp)
+            if (now - timestamp in 0..WINDOW_MS) {
+                fresh.put(item)
+                latest[host] = maxOf(latest[host] ?: 0L, timestamp)
+            }
         }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_EVIDENCE, fresh.toString()).apply()
         return latest.map { DnsEvidence(it.key, it.value) }.sortedByDescending { it.timestamp }
     }
 
