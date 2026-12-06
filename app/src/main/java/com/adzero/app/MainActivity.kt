@@ -141,10 +141,12 @@ private fun DashboardScreen(
     val enginePrefs = remember { context.getSharedPreferences("adzero_engine", Context.MODE_PRIVATE) }
     var engineState by remember { mutableStateOf(enginePrefs.getString("state", "STOPPED") ?: "STOPPED") }
     var engineDetail by remember { mutableStateOf(enginePrefs.getString("detail", "Protection is off") ?: "Protection is off") }
+    var blockedCount by remember { mutableStateOf(enginePrefs.getLong("blocked_count", 0L)) }
     LaunchedEffect(Unit) {
         while (true) {
             engineState = enginePrefs.getString("state", "STOPPED") ?: "STOPPED"
             engineDetail = enginePrefs.getString("detail", "Protection is off") ?: "Protection is off"
+            blockedCount = enginePrefs.getLong("blocked_count", 0L)
             delay(700)
         }
     }
@@ -256,7 +258,7 @@ private fun DashboardScreen(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            InfoTile(Modifier.weight(1f), "BLOCKED", "—", "Filtering inactive")
+                            InfoTile(Modifier.weight(1f), "BLOCKED", blockedCount.toString(), "DNS block responses sent")
                             InfoTile(Modifier.weight(1f), "FILTER RULES", enginePrefs.getInt("filter_domain_count", 0).toString(), "Last loaded DNS rules")
                         }
                         Button(onClick = { tab = DashboardTab.PROTECTION }, modifier = Modifier.fillMaxWidth()) { Text("Configure protection") }
@@ -281,7 +283,7 @@ private fun DashboardScreen(
                         Text("Activity & diagnostics", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
                             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("No filtering activity yet", color = White, fontWeight = FontWeight.Bold)
+                                Text("$blockedCount DNS requests blocked", color = White, fontWeight = FontWeight.Bold)
                                 Text("DNS block counters and traffic statistics are not implemented yet. No blocked totals are fabricated.", color = Muted)
                                 Text("Diagnostics sharing: ${if (diagnostics) "Enabled" else "Disabled"}", color = Cyan)
                                 Button(onClick = {
