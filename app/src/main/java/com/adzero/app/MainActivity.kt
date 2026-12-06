@@ -88,8 +88,10 @@ class MainActivity : ComponentActivity() {
             }
 
             ADZEROTheme {
-                DashboardScreen(
+                AccountGate { onLogout ->
+                    DashboardScreen(
                     permissionGranted = permissionGranted,
+                    onLogout = onLogout,
                     onStartProtection = {
                         ContextCompat.startForegroundService(
                             this@MainActivity,
@@ -107,7 +109,8 @@ class MainActivity : ComponentActivity() {
                             vpnPermissionLauncher.launch(permissionIntent)
                         }
                     }
-                )
+                    )
+                }
             }
         }
     }
@@ -133,6 +136,7 @@ private enum class DashboardTab { HOME, PROTECTION, ACTIVITY, SETTINGS }
 @androidx.compose.runtime.Composable
 private fun DashboardScreen(
     permissionGranted: Boolean,
+    onLogout: () -> Unit,
     onRequestPermission: () -> Unit,
     onStartProtection: () -> Unit,
     onStopProtection: () -> Unit
@@ -301,7 +305,8 @@ private fun DashboardScreen(
                                 PreferenceSwitch("Diagnostics sharing", "Local copy only; nothing is uploaded", diagnostics) { diagnostics = it; prefs.edit().putBoolean("diagnostics", it).apply() }
                                 HorizontalDivider(color = PanelAlt)
                                 Text("Privacy", color = White, fontWeight = FontWeight.SemiBold)
-                                Text("No account or remote traffic tunnel is configured.", color = Muted)
+                                Text("Account connected. Protection continues locally if you sign out or lose internet.", color = Muted)
+                                Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
                                 Text("VPN mode", color = White, fontWeight = FontWeight.SemiBold)
                                 Text("On-device DNS-only IPv4/UDP VPN relay. Ordinary app traffic is not routed through the tunnel.", color = Muted)
                                 Text("Version 0.4.0 • Early access", color = Muted)
