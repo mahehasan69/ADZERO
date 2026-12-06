@@ -58,14 +58,46 @@ class DnsWireTest {
         assertNull(DnsWire.parseQuery(invalid))
     }
 
-    @Test fun rejectsResponsesAndUnsupportedAdditionalRecords() {
+    private fun withEdnsOpt(): ByteArray {
+        val base = query()
+        val opt = byteArrayOf(
+            0,             // root owner
+            0, 41,         // OPT type
+            4, 0,          // UDP payload size 1024
+            0, 0, 0, 0,    // extended RCODE, version, flags
+            0, 0           // option data length
+        )
+        val result = base + opt
+        result[11] = 1
+        return result
+    }
+
+    @Test fun acceptsWellFormedEdnsAndDoesNotEchoOptIntoResponse() {
+        val request = withEdnsOpt()
+        val parsed = DnsWire.parseQuery(request)
+        assertEquals("ads.example", parsed?.hostname)
+
+        val response = DnsWire.blockedNxDomain(parsed!!)
+        assertEquals(0, response[10].toInt() or response[11].toInt())
+        assertEquals(request.size - 11, response.size)
+        assertArrayEquals(
+            request.copyOfRange(12, request.size - 11),
+            response.copyOfRange(12, response.size)
+        )
+    }
+
+    @Test fun rejectsResponsesAndMalformedAdditionalRecords() {
         val response = query()
         response[2] = 0x80.toByte()
         assertNull(DnsWire.parseQuery(response))
 
-        val edns = query()
-        edns[11] = 1
-        assertNull(DnsWire.parseQuery(edns))
+        val wrongOptType = withEdnsOpt()
+        wrongOptType[wrongOptType.size - 10] = 0
+        wrongOptType[wrongOptType.size - 9] = 1
+        assertNull(DnsWire.parseQuery(wrongOptType))
+
+        val truncatedOption = withEdnsOpt() + byteArrayOf(0)
+        assertNull(DnsWire.parseQuery(truncatedOption))
     }
 
     @Test fun rejectsCompressedQuestionNamesAndTrailingGarbage() {
