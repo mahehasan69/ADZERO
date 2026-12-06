@@ -27,6 +27,7 @@ object DnsWire {
     private const val FLAG_TC = 0x0200
     private const val FLAG_RD = 0x0100
     private const val FLAG_CD = 0x0010
+    private const val FLAG_RESERVED_Z = 0x0040
     private const val FLAG_RA = 0x0080
 
     /** Returns null for malformed, unsupported or non-query DNS messages. */
@@ -41,7 +42,7 @@ object DnsWire {
         val additionalCount = u16(message, 10)
 
         if ((flags and FLAG_QR) != 0 || (flags and FLAG_OPCODE) != 0 ||
-            (flags and FLAG_TC) != 0 || questionCount != 1 ||
+            (flags and FLAG_TC) != 0 || (flags and FLAG_RESERVED_Z) != 0 || questionCount != 1 ||
             answerCount != 0 || authorityCount != 0
         ) return null
 
