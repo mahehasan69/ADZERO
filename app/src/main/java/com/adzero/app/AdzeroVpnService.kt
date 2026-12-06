@@ -8,10 +8,9 @@ import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.net.DatagramPacket
-import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import android.app.PendingIntent
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -80,9 +79,12 @@ class AdzeroVpnService : VpnService() {
             saveState("RUNNING", "DNS relay active; filtering lists are not installed")
             while (!stopping.get() && !Thread.currentThread().isInterrupted) {
                 val length = input.read(buffer)
-                if (length <= 0) continue
+                if (length < 0) {
+                    if (!stopping.get()) error("VPN interface closed unexpectedly")
+                    break
+                }
+                if (length == 0) continue
                 val request = Ipv4UdpPacket.parse(buffer.copyOf(length), dnsIpBytes) ?: continue
-                val question = DnsWire.parseQuery(request.payload) ?: continue
                 val dnsReply = when (val decision = engine.process(request.payload)) {
                     is DnsFilterResult.Respond -> decision.packet
                     is DnsFilterResult.Forward -> forwardDns(decision.question)
@@ -92,7 +94,7 @@ class AdzeroVpnService : VpnService() {
                 val responsePacket = Ipv4UdpPacket.response(request, dnsReply, dnsIpBytes) ?: continue
                 output.write(responsePacket)
             }
-        } catch (t: Throwable) {
+        } catch (t: Exception) {
             if (!stopping.get()) saveState("ERROR", (t.message ?: t.javaClass.simpleName).take(220))
         } finally {
             try { tun?.close() } catch (_: Exception) {}
@@ -104,23 +106,16 @@ class AdzeroVpnService : VpnService() {
     }
 
     private fun forwardDns(question: DnsQuestion): ByteArray? {
-        if (question.queryBytes.size > 4096) return null
-        return try {
-            DatagramSocket(null).use { socket ->
-                // Protect before bind/connect to prevent VPN recursion.
-                if (!protect(socket)) return null
-                socket.soTimeout = 4500
-                socket.bind(InetSocketAddress(0))
-                socket.connect(InetSocketAddress(InetAddress.getByName(UPSTREAM_DNS), 53))
-                socket.send(DatagramPacket(question.queryBytes, question.queryBytes.size))
-                val responseBuffer = ByteArray(65507)
-                val incoming = DatagramPacket(responseBuffer, responseBuffer.size)
-                socket.receive(incoming)
-                val response = incoming.data.copyOf(incoming.length)
-                if (DnsResponseValidator.validate(question, response) == DnsResponseStatus.VALID) response else null
-            }
-        } catch (_: Exception) {
-            null
+        val resolver = InetSocketAddress(InetAddress.getByName(UPSTREAM_DNS), 53)
+        return when (
+            val result = DnsUpstreamClient(
+                resolver = resolver,
+                timeoutMillis = 4500,
+                protectSocket = { socket -> protect(socket) }
+            ).resolve(question)
+        ) {
+            is DnsUpstreamResult.Success -> result.packet
+            is DnsUpstreamResult.Failure -> null
         }
     }
 
@@ -141,6 +136,10 @@ class AdzeroVpnService : VpnService() {
         stopping.set(true)
         try { tun?.close() } catch (_: Exception) {}
         worker?.interrupt()
+        val currentState = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "STOPPED")
+        if (currentState != "ERROR" && currentState != "STOPPED") {
+            saveState("STOPPED", "VPN service stopped; start protection again if needed")
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -157,12 +156,20 @@ class AdzeroVpnService : VpnService() {
                 NotificationChannel(CHANNEL_ID, "ADZERO protection", android.app.NotificationManager.IMPORTANCE_LOW)
             )
         }
+        val stopIntent = Intent(this, AdzeroVpnService::class.java).setAction(ACTION_STOP)
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            4102,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
-            .setContentTitle("ADZERO is running")
-            .setContentText("DNS relay active; filtering lists are not installed yet.")
+            .setContentTitle("ADZERO DNS relay")
+            .setContentText("DNS relay active. Domain filtering lists are not installed.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
