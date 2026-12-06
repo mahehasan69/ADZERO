@@ -30,9 +30,25 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
-      - name: Print debug signing certificate SHA-1
+      - name: Print APK signing certificate fingerprints
+        shell: bash
         run: |
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey | grep -E 'SHA1:|SHA-1:'
+          set +e
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER=""
+          if [ -n "$SDK" ] && [ -d "$SDK/build-tools" ]; then
+            APKSIGNER="$(find "$SDK/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          fi
+          if [ -n "$APKSIGNER" ] && [ -f "$APK" ]; then
+            "$APKSIGNER" verify --print-certs "$APK"
+            RESULT=$?
+            if [ "$RESULT" -ne 0 ]; then
+              echo "::warning::Could not print APK signing fingerprints (apksigner exit $RESULT). The APK build itself succeeded."
+            fi
+          else
+            echo "::warning::apksigner or debug APK not found; skipping optional fingerprint output."
+          fi
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
