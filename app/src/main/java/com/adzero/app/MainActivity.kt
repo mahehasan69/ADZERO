@@ -25,11 +25,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -106,6 +108,41 @@ private fun DashboardScreen(
     permissionGranted: Boolean,
     onRequestPermission: () -> Unit
 ) {
+    var showSettings by remember { mutableStateOf(false) }
+    var showPermissionInfo by remember { mutableStateOf(false) }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("ADZERO settings") },
+            text = {
+                Text("Protection is not available yet. DNS filtering, filter lists, and VPN controls are still under development. No traffic is being filtered.")
+            },
+            confirmButton = {
+                Button(onClick = { showSettings = false }) { Text("Close") }
+            },
+            containerColor = Panel,
+            titleContentColor = White,
+            textContentColor = Muted
+        )
+    }
+
+    if (showPermissionInfo) {
+        AlertDialog(
+            onDismissRequest = { showPermissionInfo = false },
+            title = { Text("VPN permission granted") },
+            text = {
+                Text("Android permission is ready, but ADZERO's traffic-filtering engine is not implemented. Your device is not protected by ADZERO yet.")
+            },
+            confirmButton = {
+                Button(onClick = { showPermissionInfo = false }) { Text("Got it") }
+            },
+            containerColor = Panel,
+            titleContentColor = White,
+            textContentColor = Muted
+        )
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = Night
@@ -136,15 +173,15 @@ private fun DashboardScreen(
                         letterSpacing = 1.6.sp
                     )
                 }
-                Box(
+                IconButton(
+                    onClick = { showSettings = true },
                     modifier = Modifier
                         .size(44.dp)
-                        .background(PanelAlt, CircleShape),
-                    contentAlignment = Alignment.Center
+                        .background(PanelAlt, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Tune,
-                        contentDescription = "Settings",
+                        contentDescription = "Open settings",
                         tint = Cyan
                     )
                 }
@@ -223,7 +260,10 @@ private fun DashboardScreen(
                         lineHeight = 19.sp
                     )
                     Button(
-                        onClick = onRequestPermission,
+                        onClick = {
+                            if (permissionGranted) showPermissionInfo = true
+                            else onRequestPermission()
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Cyan,
@@ -233,7 +273,7 @@ private fun DashboardScreen(
                     ) {
                         Text(
                             text = if (permissionGranted) {
-                                "VPN permission granted"
+                                "View permission status"
                             } else {
                                 "Review VPN permission"
                             },
