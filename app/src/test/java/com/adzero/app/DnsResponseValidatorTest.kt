@@ -17,26 +17,22 @@ class DnsResponseValidatorTest {
         }
     }
 
-    private fun response(query: ByteArray): ByteArray {
-        val packet = query.copyOf()
-        packet[2] = 0x81.toByte() // QR + RD
-        packet[3] = 0x80.toByte() // RA
-        return packet
-    }
+    private fun response(query: ByteArray): ByteArray =
+        query.copyOf().also {
+            it[2] = 0x81.toByte()
+            it[3] = 0x80.toByte()
+        }
 
     @Test fun acceptsResponseWithMatchingIdAndQuestion() {
-        val question = DnsWire.parseQuery(query())!!
-        assertEquals(
-            DnsResponseStatus.VALID,
-            DnsResponseValidator.validate(question, response(query()))
-        )
+        val q = query()
+        val question = DnsWire.parseQuery(q)!!
+        assertEquals(DnsResponseStatus.VALID, DnsResponseValidator.validate(question, response(q)))
     }
 
     @Test fun rejectsWrongTransactionId() {
         val q = query()
         val question = DnsWire.parseQuery(q)!!
-        val answer = response(q)
-        answer[0] = 0
+        val answer = response(q).also { it[1] = (it[1].toInt() xor 1).toByte() }
         assertEquals(DnsResponseStatus.INVALID, DnsResponseValidator.validate(question, answer))
     }
 
@@ -55,6 +51,13 @@ class DnsResponseValidatorTest {
         assertEquals(DnsResponseStatus.INVALID, DnsResponseValidator.validate(question, wrongCount))
     }
 
+    @Test fun acceptsCaseInsensitiveQuestionName() {
+        val q = query()
+        val question = DnsWire.parseQuery(q)!!
+        val mixedCase = response(q).also { it[13] = 'D'.code.toByte() }
+        assertEquals(DnsResponseStatus.VALID, DnsResponseValidator.validate(question, mixedCase))
+    }
+
     @Test fun reportsTruncatedResponseSeparately() {
         val q = query()
         val question = DnsWire.parseQuery(q)!!
@@ -62,11 +65,13 @@ class DnsResponseValidatorTest {
         assertEquals(DnsResponseStatus.TRUNCATED, DnsResponseValidator.validate(question, truncated))
     }
 
-    @Test fun rejectsShortAndReservedBitResponses() {
+    @Test fun rejectsShortReservedBitAndCompressedQuestionResponses() {
         val q = query()
         val question = DnsWire.parseQuery(q)!!
         assertEquals(DnsResponseStatus.INVALID, DnsResponseValidator.validate(question, ByteArray(8)))
         val reserved = response(q).also { it[2] = (it[2].toInt() or 0x40).toByte() }
         assertEquals(DnsResponseStatus.INVALID, DnsResponseValidator.validate(question, reserved))
+        val compressed = response(q).also { it[12] = 0xc0.toByte() }
+        assertEquals(DnsResponseStatus.INVALID, DnsResponseValidator.validate(question, compressed))
     }
 }
