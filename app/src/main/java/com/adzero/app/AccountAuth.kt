@@ -108,7 +108,6 @@ fun AccountGate(content: @Composable (onLogout: () -> Unit) -> Unit) {
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf(SessionVault.read(context)) }
     var checking by remember { mutableStateOf(token != null) }
-    var guest by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val saved = token
         if (saved != null) {
@@ -123,9 +122,8 @@ fun AccountGate(content: @Composable (onLogout: () -> Unit) -> Unit) {
                 Text("Checking your ADZERO account…", color = AuthMuted, modifier = Modifier.padding(top = 12.dp))
             }
         }
-        token == null && !guest -> AuthScreen(
-            onAuthenticated = { newToken -> SessionVault.save(context, newToken); token = newToken },
-            onContinueGuest = { guest = true }
+        token == null -> AuthScreen(
+            onAuthenticated = { newToken -> SessionVault.save(context, newToken); token = newToken }
         )
         else -> content {
             val current = token
@@ -133,14 +131,13 @@ fun AccountGate(content: @Composable (onLogout: () -> Unit) -> Unit) {
                 try { AuthApi.logout(current) } catch (_: Exception) {}
                 SessionVault.clear(context)
                 token = null
-                guest = false
             }
         }
     }
 }
 
 @Composable
-private fun AuthScreen(onAuthenticated: (String) -> Unit, onContinueGuest: () -> Unit) {
+private fun AuthScreen(onAuthenticated: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var register by remember { mutableStateOf(false) }
@@ -156,7 +153,9 @@ private fun AuthScreen(onAuthenticated: (String) -> Unit, onContinueGuest: () ->
             val config = AuthApi.config()
             googleClientId = config.optString("googleWebClientId")
             googleEnabled = config.optBoolean("googleSignInEnabled") && googleClientId.isNotBlank()
-        } catch (_: Exception) { error = "Cannot reach ADZERO account service. Check your internet connection." }
+        } catch (e: Exception) {
+            error = "Account service connection failed: ${e.javaClass.simpleName}. Check your connection and try again."
+        }
     }
     Surface(Modifier.fillMaxSize(), color = AuthNight) {
         Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 28.dp),
@@ -219,8 +218,7 @@ private fun AuthScreen(onAuthenticated: (String) -> Unit, onContinueGuest: () ->
                 }
             }
             Spacer(Modifier.height(12.dp))
-            TextButton(onClick = onContinueGuest) { Text("Continue without an account", color = AuthCyan) }
-            Text("Protection stays on your device and works without signing in.", color = AuthMuted, fontSize = 11.sp)
+            Text("An ADZERO account is required to continue.", color = AuthMuted, fontSize = 11.sp)
         }
     }
 }
