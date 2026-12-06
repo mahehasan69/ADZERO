@@ -293,6 +293,7 @@ private fun DashboardScreen(
                             }
                         }
                     }
+                        MissedAdIntelligencePanel()
                     DashboardTab.SETTINGS -> {
                         Text("Settings", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
