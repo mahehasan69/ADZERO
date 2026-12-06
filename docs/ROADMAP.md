@@ -1,5 +1,7 @@
 # ADZERO roadmap
 
+Product direction: **all-in-one, local-first Android protection** — ad/tracker filtering, malicious-domain protection, and app network controls.
+
 ## Milestone 0 — repository and design
 - [x] Create repository.
 - [x] Record project goals and technical boundaries.
@@ -7,18 +9,24 @@
 - [ ] Add threat model and test matrix.
 
 ## Milestone 1 — Android foundation
-- [ ] Kotlin / Compose project.
-- [ ] Main screen with OFF / CONNECTING / PROTECTED / ERROR states.
-- [ ] Explicit VPN permission flow.
-- [ ] Foreground service notification with pause/stop.
-- [ ] No filtering claims until the engine is integrated and verified.
+- [x] Kotlin / Compose project configuration.
+- [x] Initial dark dashboard that clearly says protection is not active.
+- [x] Explicit Android VPN consent request flow.
+- [x] Declare a VPN service entry point.
+- [x] Keep the VPN service from establishing an unsafe, non-forwarding TUN tunnel.
+- [x] Add GitHub Actions JVM-test and debug-APK workflow.
+- [ ] Verify CI build and tests.
+- [ ] Device verification on a physical Android phone.
+- [ ] Foreground notification and real service lifecycle (only when packet forwarding is ready).
 
 ## Milestone 2 — DNS engine (test harness first)
+- [x] Deterministic domain-policy matcher.
+- [x] Allowlist precedence and label-boundary-safe matching.
+- [x] Initial policy unit tests.
 - [ ] DNS message parser and serializer.
-- [ ] Block/allow policy matching.
 - [ ] Configurable local block response.
 - [ ] Upstream resolver with timeout and error handling.
-- [ ] Unit, integration, and malformed-packet tests.
+- [ ] Malformed-packet, fuzz and integration tests.
 
 ## Milestone 3 — VPN integration
 - [ ] Safe packet routing and DNS interception.
@@ -26,18 +34,21 @@
 - [ ] Explicit handling of other active VPNs.
 - [ ] Network-change and process-restart tests.
 
-## Milestone 4 — usable product
+## Milestone 4 — all-in-one protection
+- [ ] Advertising and tracking filter categories.
+- [ ] Malware and phishing domain lists with provenance and integrity checks.
+- [ ] Custom allowlist / blocklist.
 - [ ] Per-app filtering controls.
-- [ ] Local-only statistics.
-- [ ] Import/update filter lists with integrity checks.
+- [ ] Local-only statistics and diagnostics.
 - [ ] Battery and performance profiling.
 - [ ] Accessibility and privacy review.
 
-## Milestone 5 — real-world compatibility
-- [ ] Test ordinary websites and common apps.
+## Milestone 5 — compatibility and release
+- [ ] Test ordinary websites, browsers, banking apps and common apps.
 - [ ] Evaluate YouTube and Meta apps separately.
-- [ ] Document what is blocked, partially blocked, or unsupported.
+- [ ] Document what is blocked, partially blocked or unsupported.
+- [ ] Verify IPv6 and private DNS behavior.
 - [ ] Never claim 100% ad removal without reproducible evidence.
 
 ## Release gate
-A milestone is complete only when the code is committed, automated checks pass, and relevant device tests are recorded.
+A milestone is complete only when code is committed, automated checks pass, and relevant device tests are recorded.
