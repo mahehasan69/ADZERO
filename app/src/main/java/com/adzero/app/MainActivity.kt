@@ -169,7 +169,7 @@ private fun DashboardScreen(
             }
         },
         confirmButton = {
-            if (permissionGranted && engineState != "RUNNING" && engineState != "STARTING") {
+            if (permissionGranted && engineState != "RUNNING" && engineState != "STARTING" && engineState != "STOPPING") {
                 Button(onClick = { showEngineInfo = false; onStartProtection() }) { Text("Retry start") }
             } else {
                 Button(onClick = { showEngineInfo = false }) { Text("Close") }
@@ -208,7 +208,7 @@ private fun DashboardScreen(
                                 Icon(Icons.Outlined.Security, contentDescription = "Protection inactive", tint = Cyan, modifier = Modifier.size(66.dp))
                             }
                             Text(
-                                if (engineState == "RUNNING") "DNS RELAY ACTIVE" else if (engineState == "ERROR") "ENGINE ERROR" else "ENGINE NOT ACTIVE",
+                                when (engineState) { "RUNNING" -> "DNS RELAY ACTIVE"; "STARTING" -> "STARTING"; "STOPPING" -> "STOPPING"; "ERROR" -> "ENGINE ERROR"; else -> "ENGINE NOT ACTIVE" },
                                 color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -218,16 +218,22 @@ private fun DashboardScreen(
                             )
                             Button(
                                 onClick = {
-                                    if (engineState == "RUNNING" || engineState == "STARTING") onStopProtection()
-                                    else if (permissionGranted) onStartProtection() else onRequestPermission()
+                                    when (engineState) {
+                                        "RUNNING" -> onStopProtection()
+                                        "STARTING", "STOPPING" -> Unit
+                                        else -> if (permissionGranted) onStartProtection() else onRequestPermission()
+                                    }
                                 },
+                                enabled = engineState != "STARTING" && engineState != "STOPPING",
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     when (engineState) {
-                                        "RUNNING", "STARTING" -> "Turn DNS relay off"
+                                        "RUNNING" -> "Stop DNS relay"
+                                        "STARTING" -> "Starting DNS relay…"
+                                        "STOPPING" -> "Stopping DNS relay…"
                                         "ERROR" -> "Retry DNS relay"
-                                        else -> if (permissionGranted) "Turn DNS relay on" else "Grant VPN permission"
+                                        else -> if (permissionGranted) "Start DNS relay" else "Grant VPN permission"
                                     }
                                 )
                             }
@@ -305,7 +311,7 @@ private fun DashboardScreen(
                         Button(onClick = { showEngineInfo = true }, modifier = Modifier.fillMaxWidth()) { Text("Engine lifecycle status") }
                     }
                 }
-                Text("ADZERO  •  EARLY ACCESS  •  v0.1.0", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                Text("ADZERO  •  EARLY ACCESS  •  v0.2.0", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
             }
 
             NavigationBar(containerColor = Panel) {
