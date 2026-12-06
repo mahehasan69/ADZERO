@@ -1,63 +1,45 @@
 # ADZERO
 
-**Android-first, privacy-focused ad, tracker, malware and phishing-domain protection.**
+**Android-first, privacy-focused DNS filtering for ads and trackers, with a roadmap toward broader domain protection.**
 
-ADZERO is an all-in-one Android protection project built around transparent, user-consented, on-device filtering. Actual blocking effectiveness depends on how each app delivers ads and network requests.
+## Current implementation (0.3.0)
 
-## Current status
+- Kotlin / Jetpack Compose dashboard and Android VPN consent flow.
+- DNS-only IPv4/UDP local VPN relay. Only the synthetic DNS resolver address is routed into the TUN; ordinary application traffic is not routed through it.
+- Downloads the public [AdGuard DNS filter](https://github.com/AdguardTeam/AdGuardSDNSFilter) over HTTPS when the local copy is older than 24 hours.
+- Keeps a last-known-good filter copy in app-private storage and uses it if an update fails.
+- Parses a deliberately limited, safe subset of DNS rules: exact `||domain^` rules, domains-only entries, hosts-file entries, and exact-domain exceptions. Unsupported wildcard, regex, cosmetic and modifier rules are ignored rather than approximated.
+- Applies the loaded domains to the live DNS policy before forwarding unmatched requests to Cloudflare DNS (`1.1.1.1`).
+- Persists the number of actual blocked DNS responses locally. No fake totals are generated.
+- Unit tests cover domain policy and blocklist parser behavior.
+- GitHub Actions runs JVM tests and assembles a debug APK.
 
-**Early development — Android foundation and isolated DNS engine components are implemented.** The DNS policy/parser, response validation and protected UDP upstream transport now have JVM tests passing in GitHub Actions. Active VPN traffic filtering is **not implemented** yet. The app must not be described as protecting device traffic until packet routing and device tests are complete.
+## Important limitations
 
-### All-in-one product direction
-- Filter known advertising and tracking domains.
-- Block known malware and phishing domains using carefully maintained threat lists.
-- Add app-level network controls where Android APIs permit.
-- Provide local diagnostics and privacy-preserving statistics.
-- Keep core filtering on-device; no account or remote traffic tunnel is required for the initial design.
+- The filter list contains both advertising and tracking rules; the current UI exposes them as one combined toggle.
+- Malware and phishing lists are not yet integrated.
+- The parser supports only the exact-domain subset described above. It is not a complete AdGuard rule engine; unsupported rules are skipped.
+- DNS filtering cannot reliably distinguish advertisements from legitimate content served by the same hostname. YouTube, Facebook, Instagram and other first-party ad systems cannot be promised to be fully blocked.
+- This is not a full-device traffic tunnel. It is an early IPv4/UDP DNS relay; IPv6 DNS, DNS-over-TCP, truncated-response TCP fallback, broad packet validation and device compatibility tests remain incomplete.
+- The dashboard's blocked count counts NXDOMAIN block responses issued by this engine, not the number of visual ads removed.
+- The app has not yet been verified on a physical Android device for this milestone. CI success is not proof of device behavior.
+- Android generally permits one active VPN at a time. ADZERO cannot run concurrently with another VPN service.
 
-### Current code
-- Kotlin / Jetpack Compose dashboard.
-- Explicit Android VPN consent request flow.
-- DNS-only IPv4 VPN relay using a synthetic DNS address; it does not route ordinary application traffic through the tunnel.
-- Deterministic domain policy with allowlist precedence and label-boundary-safe matching.
-- Strict single-question DNS query parser with EDNS(0) validation.
-- DNS filter decision layer: BLOCK / FORWARD / DROP.
-- DNS response envelope validation (transaction ID, flags and exact question section).
-- UDP upstream client with explicit resolver configuration, mandatory socket-protection callback, finite timeout and explicit failure states.
-- Unit tests for policy matching, malformed DNS messages, EDNS, response validation, upstream forwarding, protection denial, timeout and mismatched IDs.
-- GitHub Actions workflow for JVM unit tests and debug APK assembly.
+## Privacy and safety
 
-### Important limitations
-- DNS filtering cannot reliably distinguish ads from normal content when both use the same host.
-- YouTube, Facebook, Instagram and other services may serve ads from shared or first-party infrastructure. Complete ad removal inside their official apps cannot be promised.
-- The current DNS-only service wires the upstream client's socket-protection callback to Android `VpnService.protect(socket)`. It is an early IPv4/UDP relay, not a complete device traffic VPN.
-- ADZERO does not yet have a production resolver selection/settings screen or TCP fallback for truncated UDP DNS responses.
-- ADZERO will not decrypt HTTPS traffic, install user certificates, bypass app security, tamper with app binaries, or interfere with platform security controls.
-- Android generally allows only one active VPN service at a time. ADZERO must explain conflicts with other VPN apps rather than silently taking over.
-- The current TUN only routes DNS requests to the synthetic resolver. IPv6 DNS, DNS-over-TCP, general traffic forwarding, UDP truncation fallback and production blocklists remain incomplete.
+- No root access, HTTPS interception, fake certificates or app tampering.
+- No account or remote traffic tunnel.
+- No browsing-history upload or remote telemetry by default.
+- The DNS filter is downloaded from AdGuard's public distribution endpoint. DNS queries not blocked by local policy are forwarded to Cloudflare DNS at `1.1.1.1`.
+- The upstream AdGuard DNS filter repository is GPL-3.0 licensed; ADZERO downloads its published list at runtime rather than bundling the list in this repository.
 
-## Planned technology
-- Kotlin and Jetpack Compose
-- Android `VpnService`
-- Local DNS parser, policy engine and upstream resolver
-- Room for local settings/statistics after the core engine is validated
-- Gradle / GitHub Actions for repeatable builds
+## Next milestones
 
-## Development sequence
-1. Android foundation and explicit VPN consent.
-2. DNS parser/serializer and deterministic domain-policy tests.
-3. Safe upstream DNS forwarding and malformed-packet handling.
-4. Integrate the tested DNS engine with `VpnService` (early IPv4/UDP DNS-only relay implemented; full validation and device testing remain).
-5. Add trusted blocklist updates, allowlists and category controls.
-6. Add app-level controls, diagnostics and local statistics.
-7. Test connectivity, battery use, IPv4/IPv6, DNS failures and VPN conflicts.
-8. Evaluate app compatibility, documenting limitations honestly.
+1. Add custom user block/allow rules and list refresh controls.
+2. Add separate, provenance-documented malware and phishing lists.
+3. Add IPv6, DNS-over-TCP and truncated-response fallback.
+4. Improve packet validation and network-change handling.
+5. Test on physical devices and common apps; document exact coverage.
+6. Add app-level controls only where Android APIs permit.
 
-## Privacy principles
-- No account required for core filtering.
-- No browsing-history collection or remote telemetry by default.
-- No remote traffic tunnel in the initial local-filtering design.
-- Clear disclosure before enabling Android VPN functionality.
-- Open, reviewable filtering rules and an easy pause/disable control.
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). A milestone is complete only after automated checks pass and relevant device tests are recorded.
+A milestone is complete only after automated checks pass and relevant device tests are recorded.
