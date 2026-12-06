@@ -1,6 +1,9 @@
 package com.adzero.app
 
 import android.widget.Toast
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +49,8 @@ fun MissedAdIntelligencePanel() {
     var appName by remember { mutableStateOf("") }
     var domain by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var screenshotUri by remember { mutableStateOf<Uri?>(null) }
+    val screenshotPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { screenshotUri = it }
 
     fun refresh() {
         candidates = MissedAdIntelligence.recentCandidates(context)
@@ -68,7 +73,8 @@ fun MissedAdIntelligencePanel() {
                     OutlinedTextField(value = appName, onValueChange = { appName = it }, label = { Text("App or website") }, singleLine = true)
                     OutlinedTextField(value = domain, onValueChange = { domain = it }, label = { Text("Ad domain (optional)") }, singleLine = true)
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("What did you see?") }, minLines = 2)
-                    Text("Choose a recent DNS domain only if it looks related to the ad. A nearby request is not proof.", color = IntelligenceMuted, fontSize = 12.sp)
+                    Button(onClick = { screenshotPicker.launch("image/*") }) { Text(if (screenshotUri == null) "Attach screenshot (optional)" else "Screenshot attached") }
+                    Text("Screenshot stays on this device. Choose a recent DNS domain only if it looks related to the ad; a nearby request is not proof.", color = IntelligenceMuted, fontSize = 12.sp)
                     candidates.take(8).forEach { candidate ->
                         TextButton(onClick = { domain = candidate.hostname }) {
                             Text(candidate.hostname, color = IntelligenceCyan)
@@ -79,8 +85,8 @@ fun MissedAdIntelligencePanel() {
             confirmButton = {
                 Button(onClick = {
                     try {
-                        MissedAdIntelligence.submitReport(context, appName, domain, notes)
-                        appName = ""; domain = ""; notes = ""
+                        MissedAdIntelligence.submitReport(context, appName, domain, notes, screenshotUri)
+                        appName = ""; domain = ""; notes = ""; screenshotUri = null
                         showReport = false
                         refresh()
                         Toast.makeText(context, "Report saved locally for review", Toast.LENGTH_SHORT).show()
