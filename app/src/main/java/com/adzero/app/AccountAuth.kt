@@ -108,6 +108,7 @@ fun AccountGate(content: @Composable (onLogout: () -> Unit) -> Unit) {
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf(SessionVault.read(context)) }
     var checking by remember { mutableStateOf(token != null) }
+    var guest by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val saved = token
         if (saved != null) {
@@ -122,20 +123,24 @@ fun AccountGate(content: @Composable (onLogout: () -> Unit) -> Unit) {
                 Text("Checking your ADZERO account…", color = AuthMuted, modifier = Modifier.padding(top = 12.dp))
             }
         }
-        token == null -> AuthScreen { newToken -> SessionVault.save(context, newToken); token = newToken }
+        token == null && !guest -> AuthScreen(
+            onAuthenticated = { newToken -> SessionVault.save(context, newToken); token = newToken },
+            onContinueGuest = { guest = true }
+        )
         else -> content {
             val current = token
             if (current != null) scope.launch {
                 try { AuthApi.logout(current) } catch (_: Exception) {}
                 SessionVault.clear(context)
                 token = null
+                guest = true
             }
         }
     }
 }
 
 @Composable
-private fun AuthScreen(onAuthenticated: (String) -> Unit) {
+private fun AuthScreen(onAuthenticated: (String) -> Unit, onContinueGuest: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var register by remember { mutableStateOf(false) }
@@ -213,7 +218,8 @@ private fun AuthScreen(onAuthenticated: (String) -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
+            TextButton(onClick = onContinueGuest) { Text("Continue without an account", color = AuthCyan) }
             Text("Protection stays on your device and works without signing in.", color = AuthMuted, fontSize = 11.sp)
         }
     }
