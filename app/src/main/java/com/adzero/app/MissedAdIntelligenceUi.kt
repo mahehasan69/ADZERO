@@ -151,6 +151,7 @@ fun MissedAdIntelligencePanel() {
                     Text(report.appName.ifBlank { "Unspecified app" }, color = IntelligenceText, fontWeight = FontWeight.SemiBold)
                     Text(report.domain.ifBlank { "No domain supplied" }, color = IntelligenceCyan)
                     if (report.notes.isNotBlank()) Text(report.notes, color = IntelligenceMuted)
+                    if (report.screenshotFile != null) Text("Screenshot saved on this device", color = IntelligenceCyan, fontSize = 11.sp)
                     Text("A report is not proof that this domain serves ads. Verify before approving.", color = IntelligenceMuted, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
@@ -160,7 +161,7 @@ fun MissedAdIntelligencePanel() {
                                 MissedAdIntelligence.approve(context, report.id)
                                 refresh()
                             }
-                        }) { Text("Verify & block") }
+                        }) { Text("I verified — block") }
                         TextButton(onClick = { MissedAdIntelligence.reject(context, report.id); refresh() }) { Text("Reject") }
                     }
                 }
