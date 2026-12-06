@@ -37,7 +37,7 @@ object DnsBlocklistParser {
                 ignored++
                 continue
             }
-            if (exception) allowed.add(domain) else blocked.add(domain)
+            val normalizedDomain = domain.lowercase()\n            if (exception) allowed.add(normalizedDomain) else blocked.add(normalizedDomain)
         }
         blocked.removeAll(allowed)
         return ParsedDnsBlocklist(blocked, allowed, ignored)
