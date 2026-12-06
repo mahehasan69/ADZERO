@@ -141,14 +141,23 @@ class AdzeroVpnService : VpnService() {
 
     private fun forwardDns(question: DnsQuestion): ByteArray? {
         val resolver = InetSocketAddress(InetAddress.getByName(UPSTREAM_DNS), 53)
+        val udpResult = DnsUpstreamClient(
+            resolver = resolver,
+            timeoutMillis = 4500,
+            protectSocket = { socket -> protect(socket) }
+        ).resolve(question)
+        if (udpResult is DnsUpstreamResult.Success) return udpResult.packet
+
+        // UDP DNS can fail or be truncated on some networks. Retry over a
+        // protected TCP socket instead of immediately returning SERVFAIL.
         return when (
-            val result = DnsUpstreamClient(
+            val tcpResult = DnsTcpUpstreamClient(
                 resolver = resolver,
                 timeoutMillis = 4500,
                 protectSocket = { socket -> protect(socket) }
             ).resolve(question)
         ) {
-            is DnsUpstreamResult.Success -> result.packet
+            is DnsUpstreamResult.Success -> tcpResult.packet
             is DnsUpstreamResult.Failure -> null
         }
     }
