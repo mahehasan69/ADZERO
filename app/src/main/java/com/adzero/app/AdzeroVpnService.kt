@@ -1,19 +1,164 @@
 package com.adzero.app
 
-import android.net.VpnService
+import android.app.NotificationChannel
 import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import androidx.core.app.NotificationCompat
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Android VPN entry point.
- *
- * Intentionally does not establish a TUN interface yet: doing so without a
- * complete packet-forwarding loop would interrupt the device's connectivity.
- * The service will only be activated after the DNS transport is implemented
- * and tested in isolation.
+ * DNS-only local VPN relay. Only 10.111.0.1/32 is routed into the TUN;
+ * ordinary IPv4 traffic keeps using Android's normal network route.
+ * This milestone relays DNS only: no blocklists are installed yet.
  */
 class AdzeroVpnService : VpnService() {
+    companion object {
+        const val ACTION_START = "com.adzero.app.action.START"
+        const val ACTION_STOP = "com.adzero.app.action.STOP"
+        private const val CHANNEL_ID = "adzero_protection"
+        private const val NOTIFICATION_ID = 4101
+        private const val PREFS = "adzero_engine"
+        private const val DNS_IP = "10.111.0.1"
+        private const val CLIENT_IP = "10.111.0.2"
+        private const val UPSTREAM_DNS = "1.1.1.1"
+    }
+
+    private val stopping = AtomicBoolean(false)
+    @Volatile private var tun: ParcelFileDescriptor? = null
+    @Volatile private var worker: Thread? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        stopSelf(startId)
-        return START_NOT_STICKY
+        if (intent?.action == ACTION_STOP) {
+            stopEngine()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (worker?.isAlive == true) return START_STICKY
+        if (VpnService.prepare(this) != null) {
+            saveState("ERROR", "VPN permission is not granted")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        stopping.set(false)
+        startInForeground()
+        saveState("STARTING", "Preparing local DNS relay")
+        worker = Thread({ runTunnel() }, "ADZERO-DNS-Relay").also { it.start() }
+        return START_STICKY
+    }
+
+    private fun runTunnel() {
+        try {
+            val dnsAddress = InetAddress.getByName(DNS_IP)
+            val descriptor = Builder()
+                .setSession("ADZERO DNS protection")
+                .setMtu(1500)
+                .addAddress(CLIENT_IP, 32)
+                .addDnsServer(dnsAddress)
+                .addRoute(dnsAddress, 32)
+                .establish() ?: error("Android did not create the VPN interface")
+            tun = descriptor
+            val input = FileInputStream(descriptor.fileDescriptor)
+            val output = FileOutputStream(descriptor.fileDescriptor)
+            val dnsIpBytes = dnsAddress.address
+            val engine = DnsFilterEngine(DomainPolicy(emptyMap()))
+            val buffer = ByteArray(32767)
+
+            saveState("RUNNING", "DNS relay active; filtering lists are not installed")
+            while (!stopping.get() && !Thread.currentThread().isInterrupted) {
+                val length = input.read(buffer)
+                if (length <= 0) continue
+                val request = Ipv4UdpPacket.parse(buffer.copyOf(length), dnsIpBytes) ?: continue
+                val question = DnsWire.parseQuery(request.payload) ?: continue
+                val dnsReply = when (val decision = engine.process(request.payload)) {
+                    is DnsFilterResult.Respond -> decision.packet
+                    is DnsFilterResult.Forward -> forwardDns(decision.question)
+                        ?: DnsWire.serverFailure(decision.question)
+                    DnsFilterResult.Drop -> continue
+                }
+                val responsePacket = Ipv4UdpPacket.response(request, dnsReply, dnsIpBytes) ?: continue
+                output.write(responsePacket)
+            }
+        } catch (t: Throwable) {
+            if (!stopping.get()) saveState("ERROR", (t.message ?: t.javaClass.simpleName).take(220))
+        } finally {
+            try { tun?.close() } catch (_: Exception) {}
+            tun = null
+            if (stopping.get()) saveState("STOPPED", "Protection is off")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
+    private fun forwardDns(question: DnsQuestion): ByteArray? {
+        if (question.queryBytes.size > 4096) return null
+        return try {
+            DatagramSocket(null).use { socket ->
+                // Protect before bind/connect to prevent VPN recursion.
+                if (!protect(socket)) return null
+                socket.soTimeout = 4500
+                socket.bind(InetSocketAddress(0))
+                socket.connect(InetSocketAddress(InetAddress.getByName(UPSTREAM_DNS), 53))
+                socket.send(DatagramPacket(question.queryBytes, question.queryBytes.size))
+                val responseBuffer = ByteArray(4096)
+                val incoming = DatagramPacket(responseBuffer, responseBuffer.size)
+                socket.receive(incoming)
+                val response = incoming.data.copyOf(incoming.length)
+                if (DnsResponseValidator.isValid(question, response)) response else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun stopEngine() {
+        stopping.set(true)
+        try { tun?.close() } catch (_: Exception) {}
+        worker?.interrupt()
+        saveState("STOPPED", "Protection is off")
+        stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    override fun onRevoke() {
+        stopEngine()
+        super.onRevoke()
+    }
+
+    override fun onDestroy() {
+        stopEngine()
+        super.onDestroy()
+    }
+
+    private fun saveState(state: String, detail: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString("state", state).putString("detail", detail).apply()
+    }
+
+    private fun startInForeground() {
+        val manager = getSystemService(android.app.NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "ADZERO protection", android.app.NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("ADZERO is running")
+            .setContentText("DNS relay active; filtering lists are not installed yet.")
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 }
