@@ -85,14 +85,15 @@ object DnsWire {
         if (additionalCount == 1) {
             // OPT owner name must be the root label; OPT RR type is 41.
             if (offset + 11 > message.size || message[offset].toInt() != 0) return null
-            offset++
+            offset++ // start of OPT TYPE field
             if (u16(message, offset) != 41) return null
             val udpPayloadSize = u16(message, offset + 2)
             if (udpPayloadSize < 512) return null
-            val ednsVersion = message[offset + 6].toInt() and 0xff
+            // OPT TTL bytes: extended RCODE, version, then 16-bit flags.
+            val ednsVersion = message[offset + 5].toInt() and 0xff
             if (ednsVersion != 0) return null
-            val optionLength = u16(message, offset + 9)
-            offset += 11
+            val optionLength = u16(message, offset + 8)
+            offset += 10 // TYPE + CLASS + TTL + RDLEN
             if (offset + optionLength != message.size) return null
 
             val optionsEnd = offset + optionLength
