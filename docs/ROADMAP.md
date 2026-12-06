@@ -26,7 +26,8 @@ Product direction: **all-in-one, local-first Android protection** — ad/tracker
 - [x] Strict single-question DNS query parser for standard queries.
 - [x] Validate one EDNS(0) OPT record and safely ignore unsupported additional records.
 - [x] Build a minimal NXDOMAIN response preserving transaction ID and question section.
-- [ ] DNS parser / response unit tests passing in CI.
+- [x] Join parser and domain policy into an explicit BLOCK / FORWARD / DROP decision layer.
+- [x] Add DNS wire and filter-engine unit tests (CI verification pending).
 - [ ] Configurable local block response.
 - [ ] Upstream resolver with timeout and error handling.
 - [ ] Malformed-packet, fuzz and integration tests.
