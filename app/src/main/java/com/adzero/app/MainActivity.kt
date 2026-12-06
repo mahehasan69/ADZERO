@@ -284,7 +284,7 @@ private fun DashboardScreen(
                         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
                             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text("$blockedCount DNS requests blocked", color = White, fontWeight = FontWeight.Bold)
-                                Text("DNS block counters and traffic statistics are not implemented yet. No blocked totals are fabricated.", color = Muted)
+                                Text("Only actual blocked DNS responses are counted. Broader request and traffic statistics are not implemented yet.", color = Muted)
                                 Text("Diagnostics sharing: ${if (diagnostics) "Enabled" else "Disabled"}", color = Cyan)
                                 Button(onClick = {
                                     clipboard.setText(AnnotatedString("ADZERO diagnostics\nVersion: 0.3.0\nVPN permission: ${if (permissionGranted) "granted" else "not granted"}\nEngine: \${engineState}\nEngine detail: \${engineDetail}\nDNS filter rules: \${enginePrefs.getInt("filter_domain_count", 0)}\nDiagnostics sharing: ${if (diagnostics) "enabled" else "disabled"}"))
