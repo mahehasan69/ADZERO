@@ -61,6 +61,21 @@ class AdzeroVpnService : VpnService() {
 
     private fun runTunnel() {
         try {
+            val blocklist = DnsBlocklistRepository.load(this)
+            val filterPrefs = getSharedPreferences("adzero_preferences", MODE_PRIVATE)
+            val enabledCategories = if (filterPrefs.getBoolean("ads_tracking", true)) {
+                setOf(FilterCategory.ADVERTISING)
+            } else emptySet()
+            val policy = DomainPolicy(
+                blockedDomains = mapOf(FilterCategory.ADVERTISING to blocklist.domains),
+                allowedDomains = blocklist.allowedDomains
+            )
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putInt("filter_domain_count", blocklist.domains.size)
+                .putString("filter_source", blocklist.source)
+                .putBoolean("filter_enabled", enabledCategories.isNotEmpty() && blocklist.domains.isNotEmpty())
+                .apply()
+
             val dnsAddress = InetAddress.getByName(DNS_IP)
             val descriptor = Builder()
                 .setSession("ADZERO DNS protection")
@@ -73,11 +88,18 @@ class AdzeroVpnService : VpnService() {
             val input = FileInputStream(descriptor.fileDescriptor)
             val output = FileOutputStream(descriptor.fileDescriptor)
             val dnsIpBytes = dnsAddress.address
-            val engine = DnsFilterEngine(DomainPolicy(emptyMap()))
+            val engine = DnsFilterEngine(policy, enabledCategories)
             val buffer = ByteArray(32767)
 
-            saveState("RUNNING", "DNS relay active; filtering lists are not installed")
-            updateRunningNotification()
+            val detail = if (blocklist.domains.isNotEmpty() && enabledCategories.isNotEmpty()) {
+                "DNS relay active; ${blocklist.domains.size} ads-and-trackers rules loaded from ${blocklist.source}"
+            } else if (blocklist.warning != null) {
+                "DNS relay active without filtering: ${blocklist.warning}"
+            } else {
+                "DNS relay active; ads-and-trackers filtering is disabled"
+            }
+            saveState("RUNNING", detail)
+            updateRunningNotification(detail)
             while (!stopping.get() && !Thread.currentThread().isInterrupted) {
                 val length = input.read(buffer)
                 if (length < 0) {
@@ -120,7 +142,7 @@ class AdzeroVpnService : VpnService() {
         }
     }
 
-    private fun updateRunningNotification() {
+    private fun updateRunningNotification(detail: String) {
         val stopIntent = Intent(this, AdzeroVpnService::class.java).setAction(ACTION_STOP)
         val stopPendingIntent = PendingIntent.getService(
             this,
@@ -131,7 +153,7 @@ class AdzeroVpnService : VpnService() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("ADZERO DNS relay")
-            .setContentText("DNS relay running. Filtering lists are not installed.")
+            .setContentText(detail.take(110))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
@@ -186,7 +208,7 @@ class AdzeroVpnService : VpnService() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("ADZERO DNS relay")
-            .setContentText("Starting DNS relay. Domain filtering lists are not installed.")
+            .setContentText("Starting DNS relay and loading the DNS filter list.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
