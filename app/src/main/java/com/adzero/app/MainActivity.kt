@@ -305,7 +305,7 @@ private fun DashboardScreen(
                                 PreferenceSwitch("Diagnostics sharing", "Local copy only; nothing is uploaded", diagnostics) { diagnostics = it; prefs.edit().putBoolean("diagnostics", it).apply() }
                                 HorizontalDivider(color = PanelAlt)
                                 Text("Privacy", color = White, fontWeight = FontWeight.SemiBold)
-                                Text("Account connected. Protection continues locally if you sign out or lose internet.", color = Muted)
+                                Text("Account and local-only mode. DNS protection stays on this device and does not require a sign-in.", color = Muted)
                                 Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
                                 Text("VPN mode", color = White, fontWeight = FontWeight.SemiBold)
                                 Text("On-device DNS-only IPv4/UDP VPN relay. Ordinary app traffic is not routed through the tunnel.", color = Muted)
