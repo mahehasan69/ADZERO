@@ -49,11 +49,11 @@ Product direction: **all-in-one, local-first Android protection** — ad/tracker
 - [ ] Expand routing only after safe forwarding is implemented and tested.
 
 ## Milestone 4 — all-in-one protection
-- [ ] Advertising and tracking filter categories.
+- [x] Combined advertising and tracking DNS filter integration (supported exact-domain subset).
 - [ ] Malware and phishing domain lists with provenance and integrity checks.
-- [ ] Custom allowlist / blocklist.
+- [ ] Custom user allowlist / blocklist (upstream list exceptions are supported).
 - [ ] Per-app filtering controls.
-- [ ] Local-only statistics and diagnostics.
+- [x] Local count of actual DNS block responses.\n- [ ] Broader local-only statistics and diagnostics.
 - [ ] Battery and performance profiling.
 - [ ] Accessibility and privacy review.
 
