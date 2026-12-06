@@ -133,6 +133,18 @@ object DnsWire {
         return response
     }
 
+    /** Returns SERVFAIL when an upstream resolver cannot be reached or validated. */
+    fun serverFailure(question: DnsQuestion): ByteArray {
+        val response = ByteArray(HEADER_SIZE + question.questionBytes.size)
+        put16(response, 0, question.transactionId)
+        val flags = FLAG_QR or FLAG_RA or
+            (question.requestFlags and (FLAG_RD or FLAG_CD)) or 2
+        put16(response, 2, flags)
+        put16(response, 4, 1)
+        question.questionBytes.copyInto(response, HEADER_SIZE)
+        return response
+    }
+
     private fun u16(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xff) shl 8) or
             (bytes[offset + 1].toInt() and 0xff)
