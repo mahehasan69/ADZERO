@@ -54,7 +54,7 @@ class DnsResponseValidatorTest {
     @Test fun acceptsCaseInsensitiveQuestionName() {
         val q = query()
         val question = DnsWire.parseQuery(q)!!
-        val mixedCase = response(q).also { it[13] = 'D'.code.toByte() }
+        val mixedCase = response(q).also { it[14] = 'D'.code.toByte() }
         assertEquals(DnsResponseStatus.VALID, DnsResponseValidator.validate(question, mixedCase))
     }
 
