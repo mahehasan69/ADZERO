@@ -4,6 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val adzeroKeystorePath = System.getenv("ADZERO_KEYSTORE_PATH")
+val adzeroKeystorePassword = System.getenv("ADZERO_KEYSTORE_PASSWORD")
+val adzeroKeyAlias = System.getenv("ADZERO_KEY_ALIAS")
+val adzeroKeyPassword = System.getenv("ADZERO_KEY_PASSWORD")
+val hasAdzeroSigning = listOf(
+    adzeroKeystorePath,
+    adzeroKeystorePassword,
+    adzeroKeyAlias,
+    adzeroKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.adzero.app"
     compileSdk = 35
@@ -21,9 +32,28 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasAdzeroSigning) {
+            create("adzeroStable") {
+                storeFile = file(adzeroKeystorePath!!)
+                storePassword = adzeroKeystorePassword
+                keyAlias = adzeroKeyAlias
+                keyPassword = adzeroKeyPassword
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (hasAdzeroSigning) {
+                signingConfig = signingConfigs.getByName("adzeroStable")
+            }
+        }
         release {
             isMinifyEnabled = false
+            if (hasAdzeroSigning) {
+                signingConfig = signingConfigs.getByName("adzeroStable")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
