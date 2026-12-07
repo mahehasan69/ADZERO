@@ -26,9 +26,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Prepare permanent signing key (when configured)
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ADZERO_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/adzero-release.jks"
+            echo "ADZERO_KEYSTORE_PATH=$RUNNER_TEMP/adzero-release.jks" >> "$GITHUB_ENV"
+            echo "Permanent ADZERO signing key loaded."
+          else
+            echo "Signing secrets are not configured yet; using the temporary CI debug key."
+          fi
       - name: Run JVM unit tests
+        env:
+          ADZERO_KEYSTORE_PASSWORD: ${{ secrets.ADZERO_KEYSTORE_PASSWORD }}
+          ADZERO_KEY_ALIAS: ${{ secrets.ADZERO_KEY_ALIAS }}
+          ADZERO_KEY_PASSWORD: ${{ secrets.ADZERO_KEY_PASSWORD }}
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Assemble debug APK
+        env:
+          ADZERO_KEYSTORE_PASSWORD: ${{ secrets.ADZERO_KEYSTORE_PASSWORD }}
+          ADZERO_KEY_ALIAS: ${{ secrets.ADZERO_KEY_ALIAS }}
+          ADZERO_KEY_PASSWORD: ${{ secrets.ADZERO_KEY_PASSWORD }}
         run: gradle --no-daemon :app:assembleDebug
       - name: Print APK signing certificate fingerprints
         shell: bash
