@@ -24,6 +24,8 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
    <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128" placeholder="At least 10 characters">
    <p class="hint" id="passwordHint">Use the same password rules as the ADZERO app.</p>
    <button class="primary" id="submit" type="submit">Sign in</button>
+   <button id="forgotLink" type="button" style="display:block;margin:14px auto 0;background:none;border:0;color:var(--cyan);font:inherit;font-size:12px;cursor:pointer">Forgot password?</button>
+   <button id="backLink" type="button" class="hide" style="display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;cursor:pointer">← Back to sign in</button>
   </form>
   <div id="result" class="status" role="status" aria-live="polite"></div>
   <div class="diagnostics"><div class="diaghead"><span>API diagnostics</span><span id="apiState">Checking…</span></div><div class="diag" id="diag">Connecting to ADZERO authentication service…</div></div>
@@ -34,22 +36,22 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
 (() => {
  const API = "https://adzero-auth.mahehassan69.workers.dev";
  const $ = id => document.getElementById(id);
- let mode = "login";
+ let mode = "login";\n let recoveryMode = false;
  const result = $("result");
  function show(type, message){result.className="status "+type;result.textContent=message}
  function setMode(next){
-  mode=next;const registering=mode==="register";
+  mode=next;recoveryMode=false;const registering=mode==="register";
   $("loginTab").classList.toggle("active",!registering);$("registerTab").classList.toggle("active",registering);
   $("nameWrap").classList.toggle("hide",!registering);
   $("heading").textContent=registering?"Create your account":"Welcome back";
   $("description").textContent=registering?"Create an ADZERO account using email and password.":"Test your ADZERO account connection directly from the web.";
-  $("submit").textContent=registering?"Create account":"Sign in";
+  $("submit").textContent=registering?"Create account":"Sign in";\n  $("forgotLink").classList.toggle("hide",registering);$("backLink").classList.add("hide");\n  $("password").classList.remove("hide");$("password").required=true;
   $("password").autocomplete=registering?"new-password":"current-password";
   $("passwordHint").textContent=registering?"Password must be 10–128 characters.":"Enter the password for this account.";
   result.className="status";result.textContent="";
  }
  $("loginTab").addEventListener("click",()=>setMode("login"));
- $("registerTab").addEventListener("click",()=>setMode("register"));
+ $("registerTab").addEventListener("click",()=>setMode("register"));\n $("forgotLink").addEventListener("click",()=>{\n  recoveryMode=true;mode="login";$("loginTab").classList.add("active");$("registerTab").classList.remove("active");$("nameWrap").classList.add("hide");$("password").classList.add("hide");$("password").required=false;$("heading").textContent="Recover your account";$("description").textContent="Send a password-reset link and inspect the authentication API response."; $("passwordHint").textContent="Only the email address is sent for this test.";$("submit").textContent="Send reset link";$("forgotLink").classList.add("hide");$("backLink").classList.remove("hide");result.className="status";result.textContent="";\n });\n $("backLink").addEventListener("click",()=>setMode("login"));
  async function api(path, body){
   const response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(body),cache:"no-store",credentials:"omit"});
   const raw=await response.text();let data={};
@@ -72,15 +74,13 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
   const email=$("email").value.trim().toLowerCase();
   const password=$("password").value;
   const displayName=$("displayName").value.trim();
-  if(mode==="register"&&(password.length<10||password.length>128)){show("bad","Password must be 10–128 characters.");return}
+  if(!recoveryMode&&mode==="register"&&(password.length<10||password.length>128)){show("bad","Password must be 10–128 characters.");return}
   $("submit").disabled=true;$("submit").textContent="Connecting…";
-  show("info","Sending simple POST (text/plain) to bypass browser preflight…");
-  const path=mode==="register"?"/v1/auth/register":"/v1/auth/login";
+  const path=recoveryMode?"/v1/auth/password/forgot":(mode==="register"?"/v1/auth/register":"/v1/auth/login");\n  show("info","Sending POST (text/plain) to "+path+" …");
   try{
    const response=await api(path,{email,password,displayName});
    $("diag").textContent="POST (text/plain) "+path+" → HTTP "+response.status+"\nResponse: "+JSON.stringify(response.data,null,2);
-   if(response.ok){
-    const user=response.data.user||{};
+   if(response.ok&&recoveryMode){\n    show("ok","API ACCEPTED THE PASSWORD-RESET REQUEST (HTTP "+response.status+")\\n"+(response.data.message||"Generic reset response received.")+"\\n\\nIf no email arrives, check the Worker request logs and Resend activity. This response alone does not prove an email was delivered.");\n   }else if(response.ok){\n    const user=response.data.user||{};
     show("ok",(mode==="register"?"ACCOUNT CREATED SUCCESSFULLY":"LOGIN SUCCESSFUL")+"\nEmail: "+(user.email||email)+"\nProvider: "+(user.provider||"email")+"\n\nThe same API accepted this request. The Android app request path is now the main area to compare.");
    }else{
     show("bad","API REJECTED THE REQUEST (HTTP "+response.status+")\n"+(response.data.error||response.data.message||JSON.stringify(response.data)));
@@ -88,7 +88,7 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
   }catch(error){
    $("diag").textContent="POST (text/plain) "+path+" failed before a readable API response.\n"+(error&&error.message?error.message:String(error));
    show("bad","NETWORK / CORS / CONNECTION FAILURE\n"+(error&&error.message?error.message:"No readable response from the API."));
-  }finally{$("submit").disabled=false;$("submit").textContent=mode==="register"?"Create account":"Sign in"}
+  }finally{$("submit").disabled=false;$("submit").textContent=recoveryMode?"Send reset link":(mode==="register"?"Create account":"Sign in")}
  });
  checkApi();
 })();
