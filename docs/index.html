@@ -36,7 +36,8 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
 (() => {
  const API = "https://adzero-auth.mahehassan69.workers.dev";
  const $ = id => document.getElementById(id);
- let mode = "login";\n let recoveryMode = false;
+ let mode = "login";
+ let recoveryMode = false;
  const result = $("result");
  function show(type, message){result.className="status "+type;result.textContent=message}
  function setMode(next){
@@ -45,13 +46,19 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
   $("nameWrap").classList.toggle("hide",!registering);
   $("heading").textContent=registering?"Create your account":"Welcome back";
   $("description").textContent=registering?"Create an ADZERO account using email and password.":"Test your ADZERO account connection directly from the web.";
-  $("submit").textContent=registering?"Create account":"Sign in";\n  $("forgotLink").classList.toggle("hide",registering);$("backLink").classList.add("hide");\n  $("password").classList.remove("hide");$("password").required=true;
+  $("submit").textContent=registering?"Create account":"Sign in";
+  $("forgotLink").classList.toggle("hide",registering);$("backLink").classList.add("hide");
+  $("password").classList.remove("hide");$("password").required=true;
   $("password").autocomplete=registering?"new-password":"current-password";
   $("passwordHint").textContent=registering?"Password must be 10–128 characters.":"Enter the password for this account.";
   result.className="status";result.textContent="";
  }
  $("loginTab").addEventListener("click",()=>setMode("login"));
- $("registerTab").addEventListener("click",()=>setMode("register"));\n $("forgotLink").addEventListener("click",()=>{\n  recoveryMode=true;mode="login";$("loginTab").classList.add("active");$("registerTab").classList.remove("active");$("nameWrap").classList.add("hide");$("password").classList.add("hide");$("password").required=false;$("heading").textContent="Recover your account";$("description").textContent="Send a password-reset link and inspect the authentication API response."; $("passwordHint").textContent="Only the email address is sent for this test.";$("submit").textContent="Send reset link";$("forgotLink").classList.add("hide");$("backLink").classList.remove("hide");result.className="status";result.textContent="";\n });\n $("backLink").addEventListener("click",()=>setMode("login"));
+ $("registerTab").addEventListener("click",()=>setMode("register"));
+ $("forgotLink").addEventListener("click",()=>{
+  recoveryMode=true;mode="login";$("loginTab").classList.add("active");$("registerTab").classList.remove("active");$("nameWrap").classList.add("hide");$("password").classList.add("hide");$("password").required=false;$("heading").textContent="Recover your account";$("description").textContent="Send a password-reset link and inspect the authentication API response."; $("passwordHint").textContent="Only the email address is sent for this test.";$("submit").textContent="Send reset link";$("forgotLink").classList.add("hide");$("backLink").classList.remove("hide");result.className="status";result.textContent="";
+ });
+ $("backLink").addEventListener("click",()=>setMode("login"));
  async function api(path, body){
   const response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(body),cache:"no-store",credentials:"omit"});
   const raw=await response.text();let data={};
