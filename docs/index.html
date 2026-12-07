@@ -51,7 +51,7 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
  $("loginTab").addEventListener("click",()=>setMode("login"));
  $("registerTab").addEventListener("click",()=>setMode("register"));
  async function api(path, body){
-  const response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",credentials:"omit"});
+  const response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(body),cache:"no-store",credentials:"omit"});
   const raw=await response.text();let data={};
   try{data=raw?JSON.parse(raw):{}}catch{data={raw:raw.slice(0,500)}}
   return {status:response.status,ok:response.ok,data};
@@ -74,11 +74,11 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
   const displayName=$("displayName").value.trim();
   if(mode==="register"&&(password.length<10||password.length>128)){show("bad","Password must be 10–128 characters.");return}
   $("submit").disabled=true;$("submit").textContent="Connecting…";
-  show("info","Sending request to ADZERO authentication service…");
+  show("info","Sending simple POST (text/plain) to bypass browser preflight…");
   const path=mode==="register"?"/v1/auth/register":"/v1/auth/login";
   try{
    const response=await api(path,{email,password,displayName});
-   $("diag").textContent="POST "+path+" → HTTP "+response.status+"\nResponse: "+JSON.stringify(response.data,null,2);
+   $("diag").textContent="POST (text/plain) "+path+" → HTTP "+response.status+"\nResponse: "+JSON.stringify(response.data,null,2);
    if(response.ok){
     const user=response.data.user||{};
     show("ok",(mode==="register"?"ACCOUNT CREATED SUCCESSFULLY":"LOGIN SUCCESSFUL")+"\nEmail: "+(user.email||email)+"\nProvider: "+(user.provider||"email")+"\n\nThe same API accepted this request. The Android app request path is now the main area to compare.");
@@ -86,7 +86,7 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
     show("bad","API REJECTED THE REQUEST (HTTP "+response.status+")\n"+(response.data.error||response.data.message||JSON.stringify(response.data)));
    }
   }catch(error){
-   $("diag").textContent="POST "+path+" failed before a readable API response.\n"+(error&&error.message?error.message:String(error));
+   $("diag").textContent="POST (text/plain) "+path+" failed before a readable API response.\n"+(error&&error.message?error.message:String(error));
    show("bad","NETWORK / CORS / CONNECTION FAILURE\n"+(error&&error.message?error.message:"No readable response from the API."));
   }finally{$("submit").disabled=false;$("submit").textContent=mode==="register"?"Create account":"Sign in"}
  });
