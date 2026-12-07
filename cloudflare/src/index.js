@@ -83,8 +83,7 @@ async function sendPasswordResetEmail(env, email, token) {
     })
   });
   if (!response.ok) {
-    const detail = await response.text();
-    console.error("ADZERO recovery email delivery failed", { status: response.status, detail: detail.slice(0, 300) });
+    console.error("ADZERO recovery email delivery failed", { status: response.status });
     throw new Error("Password recovery email delivery failed");
   }
 }
@@ -158,8 +157,10 @@ async function route(request, env) {
     const results = await env.DB.batch([
       env.DB.prepare("UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM password_reset_tokens WHERE token_hash = ? AND expires_at > ?)")
         .bind(passwordHash, b64url(salt), now, reset.user_id, tokenHash, now),
-      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(reset.user_id),
-      env.DB.prepare("DELETE FROM password_reset_tokens WHERE token_hash = ?").bind(tokenHash)
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND password_hash = ? AND password_salt = ?)")
+        .bind(reset.user_id, reset.user_id, passwordHash, b64url(salt)),
+      env.DB.prepare("DELETE FROM password_reset_tokens WHERE token_hash = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND password_hash = ? AND password_salt = ?)")
+        .bind(tokenHash, reset.user_id, passwordHash, b64url(salt))
     ]);
     if (!results[0]?.meta?.changes) return json({ error: "This reset link is invalid or expired. Request a new one." }, 400);
     return json({ ok: true, message: "Your password has been changed. Sign in again with your new password." });
