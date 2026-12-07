@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d13">
+<title>ADZERO — Account Diagnostics</title>
+<style>
+:root{color-scheme:dark;--bg:#080d13;--panel:#111b26;--line:#263746;--text:#edf7f7;--muted:#91a6b5;--cyan:#55e5d2;--red:#ff8585;--green:#72e0ad}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#12313a 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmark{width:54px;height:54px;border:1px solid #3b7778;border-radius:17px;display:grid;place-items:center;margin:0 auto 12px;color:var(--cyan);font-weight:900;font-size:22px;box-shadow:0 0 35px #55e5d21c}.brand h1{font-size:25px;letter-spacing:4px;margin:0}.brand p{font-size:10px;letter-spacing:2px;color:var(--muted);margin:4px 0}
+.panel{background:#111b26ed;border:1px solid var(--line);border-radius:22px;padding:25px;box-shadow:0 24px 80px #0008}.tabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:#0b121a;border:1px solid var(--line);border-radius:12px;margin-bottom:22px}.tabs button{border:0;background:transparent;color:var(--muted);padding:10px;border-radius:9px;font-weight:700;cursor:pointer}.tabs button.active{background:#1a3038;color:var(--cyan)}h2{font-size:22px;margin:0 0 5px}.sub{color:var(--muted);font-size:13px;margin:0 0 20px}label{display:block;color:#c8d8df;font-size:12px;font-weight:650;margin:14px 0 6px}input{width:100%;padding:13px 14px;border-radius:11px;border:1px solid #314353;background:#0b131c;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #55e5d21b}.primary{width:100%;border:0;border-radius:11px;padding:13px;background:var(--cyan);color:#071311;font-weight:850;font-size:14px;margin-top:20px;cursor:pointer}.primary:disabled{opacity:.55;cursor:wait}.hint{font-size:11px;color:var(--muted);margin-top:8px}.status{display:none;margin-top:16px;padding:13px;border-radius:11px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.status.ok{display:block;background:#10271f;border:1px solid #245d45;color:var(--green)}.status.bad{display:block;background:#2a171a;border:1px solid #69353b;color:var(--red)}.status.info{display:block;background:#101f2c;border:1px solid #29485d;color:#b9d9eb}.diagnostics{margin-top:18px;border-top:1px solid var(--line);padding-top:15px}.diaghead{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:11px}.diag{font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:#a9bdc9;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}.foot{text-align:center;color:#627987;font-size:11px;margin:18px 0 0}.hide{display:none!important}
+</style>
+</head>
+<body>
+<main>
+ <header class="brand"><div class="brandmark">A</div><h1>ADZERO</h1><p>ACCOUNT CONNECTION TEST</p></header>
+ <section class="panel">
+  <div class="tabs"><button id="loginTab" class="active" type="button">Sign in</button><button id="registerTab" type="button">Create account</button></div>
+  <h2 id="heading">Welcome back</h2><p class="sub" id="description">Test your ADZERO account connection directly from the web.</p>
+  <form id="authForm">
+   <div id="nameWrap" class="hide"><label for="displayName">Display name</label><input id="displayName" name="displayName" autocomplete="name" maxlength="80" placeholder="Your name"></div>
+   <label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
+   <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128" placeholder="At least 10 characters">
+   <p class="hint" id="passwordHint">Use the same password rules as the ADZERO app.</p>
+   <button class="primary" id="submit" type="submit">Sign in</button>
+  </form>
+  <div id="result" class="status" role="status" aria-live="polite"></div>
+  <div class="diagnostics"><div class="diaghead"><span>API diagnostics</span><span id="apiState">Checking…</span></div><div class="diag" id="diag">Connecting to ADZERO authentication service…</div></div>
+ </section>
+ <p class="foot">This page sends credentials only to the ADZERO authentication API.<br>It does not save your password or session token in this browser.</p>
+</main>
+<script>
+(() => {
+ const API = "https://adzero-auth.mahehassan69.workers.dev";
+ const $ = id => document.getElementById(id);
+ let mode = "login";
+ const result = $("result");
+ function show(type, message){result.className="status "+type;result.textContent=message}
+ function setMode(next){
+  mode=next;const registering=mode==="register";
+  $("loginTab").classList.toggle("active",!registering);$("registerTab").classList.toggle("active",registering);
+  $("nameWrap").classList.toggle("hide",!registering);
+  $("heading").textContent=registering?"Create your account":"Welcome back";
+  $("description").textContent=registering?"Create an ADZERO account using email and password.":"Test your ADZERO account connection directly from the web.";
+  $("submit").textContent=registering?"Create account":"Sign in";
+  $("password").autocomplete=registering?"new-password":"current-password";
+  $("passwordHint").textContent=registering?"Password must be 10–128 characters.":"Enter the password for this account.";
+  result.className="status";result.textContent="";
+ }
+ $("loginTab").addEventListener("click",()=>setMode("login"));
+ $("registerTab").addEventListener("click",()=>setMode("register"));
+ async function api(path, body){
+  const response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",credentials:"omit"});
+  const raw=await response.text();let data={};
+  try{data=raw?JSON.parse(raw):{}}catch{data={raw:raw.slice(0,500)}}
+  return {status:response.status,ok:response.ok,data};
+ }
+ async function checkApi(){
+  try{
+   const response=await fetch(API+"/v1/config",{headers:{"Accept":"application/json"},cache:"no-store",credentials:"omit"});
+   const data=await response.json();
+   $("apiState").textContent=response.ok?"Reachable":"HTTP "+response.status;
+   $("diag").textContent="GET /v1/config → HTTP "+response.status+"\nGoogle sign-in enabled: "+Boolean(data.googleSignInEnabled)+"\nEmail endpoints: /v1/auth/register and /v1/auth/login";
+  }catch(error){
+   $("apiState").textContent="Connection error";
+   $("diag").textContent="Could not reach the API. "+(error&&error.message?error.message:"Network/CORS error");
+  }
+ }
+ $("authForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const email=$("email").value.trim().toLowerCase();
+  const password=$("password").value;
+  const displayName=$("displayName").value.trim();
+  if(mode==="register"&&(password.length<10||password.length>128)){show("bad","Password must be 10–128 characters.");return}
+  $("submit").disabled=true;$("submit").textContent="Connecting…";
+  show("info","Sending request to ADZERO authentication service…");
+  const path=mode==="register"?"/v1/auth/register":"/v1/auth/login";
+  try{
+   const response=await api(path,{email,password,displayName});
+   $("diag").textContent="POST "+path+" → HTTP "+response.status+"\nResponse: "+JSON.stringify(response.data,null,2);
+   if(response.ok){
+    const user=response.data.user||{};
+    show("ok",(mode==="register"?"ACCOUNT CREATED SUCCESSFULLY":"LOGIN SUCCESSFUL")+"\nEmail: "+(user.email||email)+"\nProvider: "+(user.provider||"email")+"\n\nThe same API accepted this request. The Android app request path is now the main area to compare.");
+   }else{
+    show("bad","API REJECTED THE REQUEST (HTTP "+response.status+")\n"+(response.data.error||response.data.message||JSON.stringify(response.data)));
+   }
+  }catch(error){
+   $("diag").textContent="POST "+path+" failed before a readable API response.\n"+(error&&error.message?error.message:String(error));
+   show("bad","NETWORK / CORS / CONNECTION FAILURE\n"+(error&&error.message?error.message:"No readable response from the API."));
+  }finally{$("submit").disabled=false;$("submit").textContent=mode==="register"?"Create account":"Sign in"}
+ });
+ checkApi();
+})();
+</script>
+</body>
+</html>
