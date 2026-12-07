@@ -60,21 +60,19 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
  });
  $("backLink").addEventListener("click",()=>setMode("login"));
  async function api(path, body){
-  const response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(body),cache:"no-store",credentials:"omit"});
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  let response;
+  try{
+   response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(body),cache:"no-store",credentials:"omit",signal:controller.signal});
+  }finally{clearTimeout(timeout)}
   const raw=await response.text();let data={};
   try{data=raw?JSON.parse(raw):{}}catch{data={raw:raw.slice(0,500)}}
   return {status:response.status,ok:response.ok,data};
  }
- async function checkApi(){
-  try{
-   const response=await fetch(API+"/v1/config",{headers:{"Accept":"application/json"},cache:"no-store",credentials:"omit"});
-   const data=await response.json();
-   $("apiState").textContent=response.ok?"Reachable":"HTTP "+response.status;
-   $("diag").textContent="GET /v1/config → HTTP "+response.status+"\nGoogle sign-in enabled: "+Boolean(data.googleSignInEnabled)+"\nEmail endpoints: /v1/auth/register and /v1/auth/login";
-  }catch(error){
-   $("apiState").textContent="Connection error";
-   $("diag").textContent="Could not reach the API. "+(error&&error.message?error.message:"Network/CORS error");
-  }
+ function checkApi(){
+  $("apiState").textContent="Ready";
+  $("diag").textContent="Test page loaded. API connection will be checked when you submit a sign-in, registration, or password-reset request.";
  }
  $("authForm").addEventListener("submit",async event=>{
   event.preventDefault();
