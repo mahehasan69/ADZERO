@@ -97,6 +97,9 @@ private object AuthApi {
         request(if (register) "/v1/auth/register" else "/v1/auth/login", "POST",
             JSONObject().put("email", email).put("password", password).put("displayName", name))
     }
+    suspend fun requestPasswordReset(email: String) = withContext(Dispatchers.IO) {
+        request("/v1/auth/password/forgot", "POST", JSONObject().put("email", email.trim().lowercase()))
+    }
     suspend fun googleAuth(idToken: String) = withContext(Dispatchers.IO) {
         request("/v1/auth/google", "POST", JSONObject().put("idToken", idToken))
     }
@@ -143,6 +146,7 @@ private fun AuthScreen(onAuthenticated: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var register by remember { mutableStateOf(false) }
+    var recovering by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
@@ -167,36 +171,58 @@ private fun AuthScreen(onAuthenticated: (String) -> Unit) {
             Spacer(Modifier.height(30.dp))
             Surface(color = AuthPanel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Text(if (register) "Create your account" else "Welcome back", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("Sign in to manage your ADZERO account. Settings sync is being prepared.", color = AuthMuted, fontSize = 13.sp)
+                    Text(
+                        when { recovering -> "Recover your account"; register -> "Create your account"; else -> "Welcome back" },
+                        color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        if (recovering) "Enter your account email and we'll send a secure password reset link."
+                        else "Sign in to manage your ADZERO account. Settings sync is being prepared.",
+                        color = AuthMuted, fontSize = 13.sp
+                    )
                     if (register) OutlinedTextField(displayName, { displayName = it }, label = { Text("Display name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true,
+                    if (!recovering) OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
-                    if (register) Text("Use at least 10 characters.", color = AuthMuted, fontSize = 11.sp)
+                    if (register && !recovering) Text("Use at least 10 characters.", color = AuthMuted, fontSize = 11.sp)
                     if (error != null) Text(error!!, color = Color(0xFFFF8A8A), fontSize = 12.sp)
                     Button(onClick = {
                         error = null; busy = true
                         scope.launch {
-                            try { onAuthenticated(AuthApi.emailAuth(register, email, password, displayName).getString("token")) }
-                            catch (e: Exception) { error = e.message ?: "Sign-in failed." }
+                            try {
+                                if (recovering) {
+                                    AuthApi.requestPasswordReset(email)
+                                    error = "If an account supports password recovery, a reset link will be sent to your email."
+                                } else {
+                                    onAuthenticated(AuthApi.emailAuth(register, email, password, displayName).getString("token"))
+                                }
+                            } catch (e: Exception) { error = e.message ?: if (recovering) "Could not request a reset link." else "Sign-in failed." }
                             finally { busy = false }
                         }
-                    }, enabled = !busy && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+                    }, enabled = !busy && email.isNotBlank() && (recovering || password.isNotBlank()), modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AuthCyan, contentColor = AuthNight)) {
                         if (busy) CircularProgressIndicator(color = AuthNight, strokeWidth = 2.dp, modifier = Modifier.height(18.dp))
-                        else Text(if (register) "Create account" else "Sign in", fontWeight = FontWeight.Bold)
+                        else Text(when { recovering -> "Send recovery link"; register -> "Create account"; else -> "Sign in" }, fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onClick = { register = !register; error = null }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (register) "Already have an account? Sign in" else "New to ADZERO? Create account", color = AuthCyan)
+                    if (recovering) {
+                        TextButton(onClick = { recovering = false; error = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Back to sign in", color = AuthCyan)
+                        }
+                    } else {
+                        if (!register) TextButton(onClick = { recovering = true; error = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Forgot password?", color = AuthCyan)
+                        }
+                        TextButton(onClick = { register = !register; error = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (register) "Already have an account? Sign in" else "New to ADZERO? Create account", color = AuthCyan)
+                        }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (!recovering) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         HorizontalDivider(Modifier.weight(1f), color = Color(0xFF293647))
                         Text("  OR  ", color = AuthMuted, fontSize = 10.sp)
                         HorizontalDivider(Modifier.weight(1f), color = Color(0xFF293647))
                     }
-                    Button(onClick = {
+                    if (!recovering) Button(onClick = {
                         error = null; busy = true
                         scope.launch {
                             try {
