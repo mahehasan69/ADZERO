@@ -83,8 +83,9 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
    const response=await api(path,recoveryMode?{email}:{email,password,displayName});
    $("diag").textContent="Request time: "+startedAt+"\nMethod: POST (text/plain)\nEndpoint: "+path+"\nEmail submitted: "+email+"\nHTTP status: "+response.status+"\nResponse: "+JSON.stringify(response.data,null,2);
    if(response.ok&&recoveryMode){
-    show("ok","API ACCEPTED THE PASSWORD-RESET REQUEST (HTTP "+response.status+")\\n"+(response.data.message||"Generic reset response received.")+"\\n\\nIf no email arrives, check the Worker request logs and Resend activity. This response alone does not prove an email was delivered.");
-   }else if(response.ok){\n    const user=response.data.user||{};
+    show("ok","API ACCEPTED THE PASSWORD-RESET REQUEST (HTTP "+response.status+")\n"+(response.data.message||"Generic reset response received.")+"\n\nIf no email arrives, check the Worker request logs and Resend activity. This response alone does not prove an email was delivered.");
+   }else if(response.ok){
+    const user=response.data.user||{};
     show("ok",(mode==="register"?"ACCOUNT CREATED SUCCESSFULLY":"LOGIN SUCCESSFUL")+"\nEmail: "+(user.email||email)+"\nProvider: "+(user.provider||"email")+"\n\nThe same API accepted this request. The Android app request path is now the main area to compare.");
    }else{
     show("bad","API REJECTED THE REQUEST (HTTP "+response.status+")\n"+(response.data.error||response.data.message||JSON.stringify(response.data)));
