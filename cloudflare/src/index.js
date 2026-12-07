@@ -1,6 +1,6 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const SESSION_DAYS = 30;
-const PBKDF2_ITERATIONS = 310000;
+const PBKDF2_ITERATIONS = 100000; // Cloudflare Workers enforces a 100,000-iteration PBKDF2 ceiling.
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -167,7 +167,20 @@ export default {
       headers.set("vary", "Origin");
       return new Response(response.body, { status: response.status, headers });
     } catch (error) {
-      return json({ error: "The request could not be completed." }, 500);
+      // Keep CORS headers on failures so browser clients can read the real HTTP status.
+      console.error("ADZERO auth request failed", {
+        path: new URL(request.url).pathname,
+        name: error?.name || "Error",
+        message: error?.message || "Unknown error"
+      });
+      return new Response(JSON.stringify({ error: "The request could not be completed." }), {
+        status: 500,
+        headers: {
+          ...JSON_HEADERS,
+          "access-control-allow-origin": "*",
+          "vary": "Origin"
+        }
+      });
     }
   }
 };
