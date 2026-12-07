@@ -96,8 +96,9 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
     show("bad","API REJECTED THE REQUEST (HTTP "+response.status+")\n"+(response.data.error||response.data.message||JSON.stringify(response.data)));
    }
   }catch(error){
-   $("diag").textContent="POST (text/plain) "+path+" failed before a readable API response.\n"+(error&&error.message?error.message:String(error));
-   show("bad","NETWORK / CORS / CONNECTION FAILURE\n"+(error&&error.message?error.message:"No readable response from the API."));
+   const reason=error&&error.name==="AbortError"?"Request timed out after 12 seconds.":(error&&error.message?error.message:String(error));
+   $("diag").textContent="POST (text/plain) "+path+" failed before a readable API response.\n"+reason;
+   show("bad","NETWORK / CORS / CONNECTION FAILURE\n"+reason);
   }finally{$("submit").disabled=false;$("submit").textContent=recoveryMode?"Send reset link":(mode==="register"?"Create account":"Sign in")}
  });
  checkApi();
