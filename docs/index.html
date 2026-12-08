@@ -28,24 +28,33 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
    <button id="backLink" type="button" class="hide" style="display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;cursor:pointer">← Back to sign in</button>
   </form>
   <div id="result" class="status" role="status" aria-live="polite"></div>
-  <div class="diagnostics"><div class="diaghead"><span>API diagnostics</span><span id="apiState">Checking…</span></div><div class="diag" id="diag">Connecting to VYRO authentication service…</div></div>
+  <div class="diagnostics"><div class="diaghead"><span>API diagnostics</span><span id="apiState">Checking…</span></div><div class="diag" id="diag">Connecting to VYRO authentication service…</div>
+  <div style="display:flex;gap:8px;margin-top:12px"><button id="runDiag" type="button" style="flex:1;padding:10px;border-radius:9px;border:1px solid #365260;background:#142631;color:#bfeee8;font-weight:700">Run diagnostics</button><button id="copyDiag" type="button" style="padding:10px 13px;border-radius:9px;border:1px solid #365260;background:#142631;color:#bfeee8;font-weight:700">Copy report</button></div></div>
  </section>
  <p class="foot">This page sends credentials only to the VYRO authentication API.<br>It does not save your password or session token in this browser.</p>
 </main>
 <script>
 (() => {
- const API = "https://vyro-api.mahehasan69.workers.dev";
+ const API = "https://vyro-api.mahehassan69.workers.dev";
  const $ = id => document.getElementById(id);
- let mode = "login";
- let recoveryMode = false;
+ let mode = "login", recoveryMode = false, lastReport = "";
  const result = $("result");
- function show(type, message){result.className="status "+type;result.textContent=message}
+ const diagnostics = [];
+ const now = () => new Date().toISOString();
+ const redact = value => String(value ?? "").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/ig,"[email redacted]").replace(/Bearer\\s+\\S+/ig,"Bearer [redacted]");
+ function log(label, data={}) { diagnostics.push({time:now(),label,...data}); if(diagnostics.length>80)diagnostics.shift(); renderDiag(); }
+ function renderDiag(){
+  const info={page:{url:location.href,origin:location.origin,online:navigator.onLine,userAgent:navigator.userAgent,language:navigator.language},api:API,events:diagnostics};
+  lastReport=JSON.stringify(info,null,2);
+  $("diag").textContent=diagnostics.slice(-14).map(e=>e.time+"  "+e.label+(e.detail?"\\n"+e.detail:"")).join("\\n\\n")||"No diagnostic events yet.";
+ }
+ function show(type,message){result.className="status "+type;result.textContent=message}
  function setMode(next){
   mode=next;recoveryMode=false;const registering=mode==="register";
   $("loginTab").classList.toggle("active",!registering);$("registerTab").classList.toggle("active",registering);
   $("nameWrap").classList.toggle("hide",!registering);$("username").required=registering;
   $("heading").textContent=registering?"Create your account":"Welcome back";
-  $("description").textContent=registering?"Create a VYRO account using email and password.":"Test your ADZERO account connection directly from the web.";
+  $("description").textContent=registering?"Create a VYRO account using email and password.":"Test your VYRO account connection directly from the web.";
   $("submit").textContent=registering?"Create account":"Sign in";
   $("forgotLink").classList.toggle("hide",registering);$("backLink").classList.add("hide");
   $("password").classList.remove("hide");$("password").required=true;
@@ -56,53 +65,71 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
  $("loginTab").addEventListener("click",()=>setMode("login"));
  $("registerTab").addEventListener("click",()=>setMode("register"));
  $("forgotLink").addEventListener("click",()=>{
-  recoveryMode=true;mode="login";$("loginTab").classList.add("active");$("registerTab").classList.remove("active");$("nameWrap").classList.add("hide");$("password").classList.add("hide");$("password").required=false;$("heading").textContent="Recover your account";$("description").textContent="Request a 6-digit password-reset code from the VYRO authentication API."; $("passwordHint").textContent="Only the email address is sent for this test.";$("submit").textContent="Send reset link";$("forgotLink").classList.add("hide");$("backLink").classList.remove("hide");result.className="status";result.textContent="";
+  recoveryMode=true;mode="login";$("loginTab").classList.add("active");$("registerTab").classList.remove("active");$("nameWrap").classList.add("hide");$("password").classList.add("hide");$("password").required=false;$("heading").textContent="Recover your account";$("description").textContent="Request a 6-digit password-reset code from the VYRO API.";$("passwordHint").textContent="Only the email address is sent for this test.";$("submit").textContent="Send reset request";$("forgotLink").classList.add("hide");$("backLink").classList.remove("hide");result.className="status";result.textContent="";
  });
  $("backLink").addEventListener("click",()=>setMode("login"));
- async function api(path, body){
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),12000);
-  let response;
+ async function healthCheck(){
+  $("apiState").textContent="Checking…";
+  const started=performance.now(), stamp=now();
+  log("HEALTH_CHECK_STARTED",{url:API+"/v1/health",origin:location.origin});
   try{
-   response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",credentials:"omit",signal:controller.signal});
-  }finally{clearTimeout(timeout)}
-  const raw=await response.text();let data={};
-  try{data=raw?JSON.parse(raw):{}}catch{data={raw:raw.slice(0,500)}}
-  return {status:response.status,ok:response.ok,data};
+   const response=await fetch(API+"/v1/health",{method:"GET",mode:"cors",cache:"no-store",credentials:"omit"});
+   const elapsed=Math.round(performance.now()-started), body=await response.text();
+   const headers={contentType:response.headers.get("content-type"),allowOrigin:response.headers.get("access-control-allow-origin"),vary:response.headers.get("vary"),server:response.headers.get("server")};
+   let parsed;try{parsed=JSON.parse(body)}catch{parsed={raw:body.slice(0,400)}}
+   const ok=response.ok&&headers.allowOrigin===location.origin;
+   $("apiState").textContent=ok?"Health + CORS OK":(response.ok?"CORS MISMATCH":"HTTP "+response.status);
+   log("HEALTH_CHECK_RESPONSE",{status:response.status,ok:response.ok,elapsedMs:elapsed,headers,body:parsed,startedAt:stamp});
+   return ok;
+  }catch(error){
+   $("apiState").textContent="Network/CORS error";
+   log("HEALTH_CHECK_FAILED",{elapsedMs:Math.round(performance.now()-started),errorName:error.name,errorMessage:error.message,online:navigator.onLine});
+   return false;
+  }
  }
- function checkApi(){
-  $("apiState").textContent="Ready";
-  $("diag").textContent="Test page loaded. API connection will be checked when you submit a sign-in, registration, or password-reset request.";
+ $("runDiag").addEventListener("click",healthCheck);
+ $("copyDiag").addEventListener("click",async()=>{
+  renderDiag();
+  try{await navigator.clipboard.writeText(lastReport);show("ok","Diagnostic report copied. It excludes passwords, OTPs and session tokens.");}
+  catch{show("bad","Clipboard access was blocked. Select and copy the diagnostic text below.");}
+ });
+ async function api(path,body){
+  const controller=new AbortController(), started=performance.now(), requestId=crypto.randomUUID();
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  const headers={"Accept":"application/json","Content-Type":"application/json","X-VYRO-Diagnostic-ID":requestId};
+  log("AUTH_REQUEST_STARTED",{requestId,method:"POST",path,origin:location.origin,contentType:headers["Content-Type"],bodyFields:Object.keys(body),note:"Values are deliberately not recorded."});
+  try{
+   const response=await fetch(API+path,{method:"POST",mode:"cors",headers,body:JSON.stringify(body),cache:"no-store",credentials:"omit",signal:controller.signal});
+   const elapsed=Math.round(performance.now()-started),raw=await response.text();let data={};
+   try{data=raw?JSON.parse(raw):{}}catch{data={raw:raw.slice(0,500)}}
+   const responseHeaders={contentType:response.headers.get("content-type"),allowOrigin:response.headers.get("access-control-allow-origin"),allowMethods:response.headers.get("access-control-allow-methods"),allowHeaders:response.headers.get("access-control-allow-headers"),vary:response.headers.get("vary"),requestId:response.headers.get("x-request-id")};
+   log("AUTH_RESPONSE_RECEIVED",{requestId,status:response.status,ok:response.ok,elapsedMs:elapsed,responseHeaders,responseBody:redact(JSON.stringify(data)).slice(0,1200)});
+   return {status:response.status,ok:response.ok,data};
+  }catch(error){
+   log("AUTH_FETCH_FAILED",{requestId,path,elapsedMs:Math.round(performance.now()-started),errorName:error.name,errorMessage:error.message,online:navigator.onLine,diagnosis:"Browser did not expose an HTTP response. Possible CORS preflight rejection, DNS/TLS/network interruption, extension filtering, or Worker exception before response."});
+   throw error;
+  }finally{clearTimeout(timeout)}
  }
  $("authForm").addEventListener("submit",async event=>{
   event.preventDefault();
-  const email=$("email").value.trim().toLowerCase();
-  const password=$("password").value;
-  const displayName=$("displayName").value.trim();
-  const username=$("username").value.trim();
+  const email=$("email").value.trim().toLowerCase(),password=$("password").value,displayName=$("displayName").value.trim(),username=$("username").value.trim();
   if(!recoveryMode&&mode==="register"&&(password.length<12||password.length>128)){show("bad","Password must be 12–128 characters.");return}
   if(!recoveryMode&&mode==="register"&&!/^[A-Za-z0-9_]{3,24}$/.test(username)){show("bad","Username must be 3–24 letters, numbers or underscores.");return}
   $("submit").disabled=true;$("submit").textContent="Connecting…";
   const path=recoveryMode?"/v1/auth/forgot-password":(mode==="register"?"/v1/auth/register":"/v1/auth/login");
-  show("info","Sending POST (application/json) to "+path+" …");
+  show("info","Sending one request to "+path+". Credentials are not included in diagnostic reports.");
   try{
-   const startedAt=new Date().toISOString();
    const response=await api(path,recoveryMode?{email}:(mode==="register"?{email,password,username,displayName}:{email,password}));
-   $("diag").textContent="Request time: "+startedAt+"\nMethod: POST (application/json)\nEndpoint: "+path+"\nEmail submitted: "+email+"\nHTTP status: "+response.status+"\nResponse: "+JSON.stringify(response.data,null,2);
-   if(response.ok&&recoveryMode){
-    show("ok","API ACCEPTED THE PASSWORD-RESET REQUEST (HTTP "+response.status+")\n"+(response.data.message||"If the account is eligible, a reset code has been sent.")+"\n\nUse the 6-digit code with the VYRO reset-password endpoint to complete recovery.");
-   }else if(response.ok){
-    if(mode==="register"){show("ok","ACCOUNT CREATED — VERIFICATION REQUIRED (HTTP "+response.status+")\n"+(response.data.message||"Check your email for the 6-digit VYRO verification code.")+"\n\nVerify your email before signing in.");}else{show("ok","LOGIN SUCCESSFUL (HTTP "+response.status+")\nEmail: "+email+"\nVYRO issued a bearer session.");}
-   }else{
-    show("bad","API REJECTED THE REQUEST (HTTP "+response.status+")\n"+(response.data.error||response.data.message||JSON.stringify(response.data)));
-   }
+   if(response.ok&&recoveryMode)show("ok","API ACCEPTED RESET REQUEST (HTTP "+response.status+")\\n"+(response.data.message||"If eligible, a reset code has been sent."));
+   else if(response.ok&&mode==="register")show("ok","ACCOUNT CREATED — VERIFICATION REQUIRED (HTTP "+response.status+")\\n"+(response.data.message||"Check your email for the 6-digit code."));
+   else if(response.ok)show("ok","LOGIN SUCCESSFUL (HTTP "+response.status+").");
+   else show("bad","API REJECTED REQUEST (HTTP "+response.status+")\\n"+(response.data.error?.message||response.data.message||JSON.stringify(response.data)));
   }catch(error){
-   const reason=error&&error.name==="AbortError"?"Request timed out after 12 seconds.":(error&&error.message?error.message:String(error));
-   $("diag").textContent="POST (application/json) "+path+" failed before a readable API response.\n"+reason;
-   show("bad","NETWORK / CORS / CONNECTION FAILURE\n"+reason);
-  }finally{$("submit").disabled=false;$("submit").textContent=recoveryMode?"Send reset link":(mode==="register"?"Create account":"Sign in")}
+   show("bad","NETWORK / CORS / CONNECTION FAILURE\\n"+error.name+": "+error.message+"\\nOpen Copy report and share the diagnostic report. It does not contain your password or OTP.");
+  }finally{$("submit").disabled=false;$("submit").textContent=recoveryMode?"Send reset request":(mode==="register"?"Create account":"Sign in")}
  });
- checkApi();
+ log("PAGE_LOADED",{api:API,origin:location.origin,online:navigator.onLine,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone});
+ healthCheck();
 })();
 </script>
 </body>
