@@ -69,23 +69,43 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
  });
  $("backLink").addEventListener("click",()=>setMode("login"));
  async function healthCheck(){
-  $("apiState").textContent="Checking…";
-  const started=performance.now(), stamp=now();
-  log("HEALTH_CHECK_STARTED",{url:API+"/v1/health",origin:location.origin});
-  try{
-   const response=await fetch(API+"/v1/health",{method:"GET",mode:"cors",cache:"no-store",credentials:"omit"});
-   const elapsed=Math.round(performance.now()-started), body=await response.text();
-   const headers={contentType:response.headers.get("content-type"),allowOrigin:response.headers.get("access-control-allow-origin"),vary:response.headers.get("vary"),server:response.headers.get("server")};
-   let parsed;try{parsed=JSON.parse(body)}catch{parsed={raw:body.slice(0,400)}}
-   const ok=response.ok&&headers.allowOrigin===location.origin;
-   $("apiState").textContent=ok?"Health + CORS OK":(response.ok?"CORS MISMATCH":"HTTP "+response.status);
-   log("HEALTH_CHECK_RESPONSE",{status:response.status,ok:response.ok,elapsedMs:elapsed,headers,body:parsed,startedAt:stamp});
-   return ok;
-  }catch(error){
-   $("apiState").textContent="Network/CORS error";
-   log("HEALTH_CHECK_FAILED",{elapsedMs:Math.round(performance.now()-started),errorName:error.name,errorMessage:error.message,online:navigator.onLine});
-   return false;
+  $("apiState").textContent="Running diagnostics…";
+  const checks=[];
+  async function check(label,path,options={}){
+   const started=performance.now(),startedAt=now();
+   log(label+"_STARTED",{url:API+path,method:options.method||"GET",origin:location.origin});
+   try{
+    const response=await fetch(API+path,{...options,mode:"cors",cache:"no-store",credentials:"omit"});
+    const elapsedMs=Math.round(performance.now()-started),raw=await response.text();
+    let body;try{body=raw?JSON.parse(raw):null}catch{body=raw.slice(0,1000)}
+    const headers={contentType:response.headers.get("content-type"),allowOrigin:response.headers.get("access-control-allow-origin"),allowMethods:response.headers.get("access-control-allow-methods"),allowHeaders:response.headers.get("access-control-allow-headers"),vary:response.headers.get("vary")};
+    const item={label,url:API+path,method:options.method||"GET",startedAt,elapsedMs,status:response.status,ok:response.ok,type:response.type,headers,body};
+    checks.push(item);log(label+"_RESPONSE",item);return item;
+   }catch(error){
+    const item={label,url:API+path,method:options.method||"GET",startedAt,elapsedMs:Math.round(performance.now()-started),errorName:error.name,errorMessage:error.message,online:navigator.onLine};
+    checks.push(item);log(label+"_FAILED",item);return item;
+   }
   }
+  // This deliberately invalid JSON object fails input validation; it cannot create an account or send email.
+  const health=await check("HEALTH","/v1/health");
+  const ready=await check("DATABASE_READY","/v1/ready");
+  const route=await check("SAFE_REGISTER_PROBE","/v1/auth/register",{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},body:"{}"});
+  const healthOk=health.status===200&&health.headers?.allowOrigin===location.origin;
+  const readyOk=ready.status===200&&ready.headers?.allowOrigin===location.origin;
+  const routeOk=route.status===400&&route.headers?.allowOrigin===location.origin;
+  const pass=healthOk&&readyOk&&routeOk;
+  $("apiState").textContent=pass?"API + CORS + DB OK":"Issue detected";
+  $("diag").textContent=[
+   "Page origin: "+location.origin,
+   "Browser online: "+navigator.onLine,
+   "Health: "+(health.status!==undefined?"HTTP "+health.status+" / "+health.elapsedMs+" ms":health.errorName+": "+health.errorMessage),
+   "Database: "+(ready.status!==undefined?"HTTP "+ready.status+" / "+ready.elapsedMs+" ms":ready.errorName+": "+ready.errorMessage),
+   "Safe register probe: "+(route.status!==undefined?"HTTP "+route.status+" / "+route.elapsedMs+" ms":route.errorName+": "+route.errorMessage),
+   "",
+   pass?"PASS — CORS, API route and database are reachable. No account was created and no email was sent.":"One or more checks failed. Use Copy report and share the report with us."
+  ].join("\\n");
+  log("DIAGNOSTIC_SUMMARY",{pass,healthOk,readyOk,routeOk,checksCompleted:checks.length,note:"Safe register probe sent an empty JSON object; expected HTTP 400; it cannot create an account."});
+  return pass;
  }
  $("runDiag").addEventListener("click",healthCheck);
  $("copyDiag").addEventListener("click",async()=>{
@@ -96,8 +116,8 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
  async function api(path,body){
   const controller=new AbortController(), started=performance.now(), requestId=crypto.randomUUID();
   const timeout=setTimeout(()=>controller.abort(),15000);
-  const headers={"Accept":"application/json","Content-Type":"application/json","X-VYRO-Diagnostic-ID":requestId};
-  log("AUTH_REQUEST_STARTED",{requestId,method:"POST",path,origin:location.origin,contentType:headers["Content-Type"],bodyFields:Object.keys(body),note:"Values are deliberately not recorded."});
+  const headers={"Accept":"application/json","Content-Type":"application/json"};
+  log("AUTH_REQUEST_STARTED",{requestId,method:"POST",path,origin:location.origin,contentType:headers["Content-Type"],bodyFields:Object.keys(body),note:"No custom diagnostic header is sent; values are deliberately not recorded."});
   try{
    const response=await fetch(API+path,{method:"POST",mode:"cors",headers,body:JSON.stringify(body),cache:"no-store",credentials:"omit",signal:controller.signal});
    const elapsed=Math.round(performance.now()-started),raw=await response.text();let data={};
