@@ -64,7 +64,7 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
   const timeout=setTimeout(()=>controller.abort(),12000);
   let response;
   try{
-   response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(body),cache:"no-store",credentials:"omit",signal:controller.signal});
+   response=await fetch(API+path,{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",credentials:"omit",signal:controller.signal});
   }finally{clearTimeout(timeout)}
   const raw=await response.text();let data={};
   try{data=raw?JSON.parse(raw):{}}catch{data={raw:raw.slice(0,500)}}
@@ -84,11 +84,11 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
   if(!recoveryMode&&mode==="register"&&!/^[A-Za-z0-9_]{3,24}$/.test(username)){show("bad","Username must be 3–24 letters, numbers or underscores.");return}
   $("submit").disabled=true;$("submit").textContent="Connecting…";
   const path=recoveryMode?"/v1/auth/forgot-password":(mode==="register"?"/v1/auth/register":"/v1/auth/login");
-  show("info","Sending POST (text/plain) to "+path+" …");
+  show("info","Sending POST (application/json) to "+path+" …");
   try{
    const startedAt=new Date().toISOString();
    const response=await api(path,recoveryMode?{email}:(mode==="register"?{email,password,username,displayName}:{email,password}));
-   $("diag").textContent="Request time: "+startedAt+"\nMethod: POST (text/plain)\nEndpoint: "+path+"\nEmail submitted: "+email+"\nHTTP status: "+response.status+"\nResponse: "+JSON.stringify(response.data,null,2);
+   $("diag").textContent="Request time: "+startedAt+"\nMethod: POST (application/json)\nEndpoint: "+path+"\nEmail submitted: "+email+"\nHTTP status: "+response.status+"\nResponse: "+JSON.stringify(response.data,null,2);
    if(response.ok&&recoveryMode){
     show("ok","API ACCEPTED THE PASSWORD-RESET REQUEST (HTTP "+response.status+")\n"+(response.data.message||"If the account is eligible, a reset code has been sent.")+"\n\nUse the 6-digit code with the VYRO reset-password endpoint to complete recovery.");
    }else if(response.ok){
@@ -98,7 +98,7 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
    }
   }catch(error){
    const reason=error&&error.name==="AbortError"?"Request timed out after 12 seconds.":(error&&error.message?error.message:String(error));
-   $("diag").textContent="POST (text/plain) "+path+" failed before a readable API response.\n"+reason;
+   $("diag").textContent="POST (application/json) "+path+" failed before a readable API response.\n"+reason;
    show("bad","NETWORK / CORS / CONNECTION FAILURE\n"+reason);
   }finally{$("submit").disabled=false;$("submit").textContent=recoveryMode?"Send reset link":(mode==="register"?"Create account":"Sign in")}
  });
