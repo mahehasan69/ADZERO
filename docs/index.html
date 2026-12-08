@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080d13">
-<title>ADZERO — Account Diagnostics</title>
+<title>VYRO — Account Diagnostics</title>
 <style>
 :root{color-scheme:dark;--bg:#080d13;--panel:#111b26;--line:#263746;--text:#edf7f7;--muted:#91a6b5;--cyan:#55e5d2;--red:#ff8585;--green:#72e0ad}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#12313a 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:24px}
@@ -14,27 +14,27 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
 </head>
 <body>
 <main>
- <header class="brand"><div class="brandmark">A</div><h1>ADZERO</h1><p>ACCOUNT CONNECTION TEST</p></header>
+ <header class="brand"><div class="brandmark">V</div><h1>VYRO</h1><p>ACCOUNT CONNECTION TEST</p></header>
  <section class="panel">
   <div class="tabs"><button id="loginTab" class="active" type="button">Sign in</button><button id="registerTab" type="button">Create account</button></div>
-  <h2 id="heading">Welcome back</h2><p class="sub" id="description">Test your ADZERO account connection directly from the web.</p>
+  <h2 id="heading">Welcome back</h2><p class="sub" id="description">Test your VYRO account connection directly from the web.</p>
   <form id="authForm">
-   <div id="nameWrap" class="hide"><label for="displayName">Display name</label><input id="displayName" name="displayName" autocomplete="name" maxlength="80" placeholder="Your name"></div>
+   <div id="nameWrap" class="hide"><label for="displayName">Display name</label><input id="displayName" name="displayName" autocomplete="name" maxlength="60" placeholder="Your name"><label for="username">Username</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" placeholder="3–24 letters, numbers or underscores"></div>
    <label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
-   <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128" placeholder="At least 10 characters">
-   <p class="hint" id="passwordHint">Use the same password rules as the ADZERO app.</p>
+   <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="At least 12 characters">
+   <p class="hint" id="passwordHint">Use a password with at least 12 characters.</p>
    <button class="primary" id="submit" type="submit">Sign in</button>
    <button id="forgotLink" type="button" style="display:block;margin:14px auto 0;background:none;border:0;color:var(--cyan);font:inherit;font-size:12px;cursor:pointer">Forgot password?</button>
    <button id="backLink" type="button" class="hide" style="display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;cursor:pointer">← Back to sign in</button>
   </form>
   <div id="result" class="status" role="status" aria-live="polite"></div>
-  <div class="diagnostics"><div class="diaghead"><span>API diagnostics</span><span id="apiState">Checking…</span></div><div class="diag" id="diag">Connecting to ADZERO authentication service…</div></div>
+  <div class="diagnostics"><div class="diaghead"><span>API diagnostics</span><span id="apiState">Checking…</span></div><div class="diag" id="diag">Connecting to VYRO authentication service…</div></div>
  </section>
- <p class="foot">This page sends credentials only to the ADZERO authentication API.<br>It does not save your password or session token in this browser.</p>
+ <p class="foot">This page sends credentials only to the VYRO authentication API.<br>It does not save your password or session token in this browser.</p>
 </main>
 <script>
 (() => {
- const API = "https://adzero-auth.mahehassan69.workers.dev";
+ const API = "https://vyro-api.mahehasan69.workers.dev";
  const $ = id => document.getElementById(id);
  let mode = "login";
  let recoveryMode = false;
@@ -43,20 +43,20 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
  function setMode(next){
   mode=next;recoveryMode=false;const registering=mode==="register";
   $("loginTab").classList.toggle("active",!registering);$("registerTab").classList.toggle("active",registering);
-  $("nameWrap").classList.toggle("hide",!registering);
+  $("nameWrap").classList.toggle("hide",!registering);$("username").required=registering;
   $("heading").textContent=registering?"Create your account":"Welcome back";
-  $("description").textContent=registering?"Create an ADZERO account using email and password.":"Test your ADZERO account connection directly from the web.";
+  $("description").textContent=registering?"Create a VYRO account using email and password.":"Test your ADZERO account connection directly from the web.";
   $("submit").textContent=registering?"Create account":"Sign in";
   $("forgotLink").classList.toggle("hide",registering);$("backLink").classList.add("hide");
   $("password").classList.remove("hide");$("password").required=true;
   $("password").autocomplete=registering?"new-password":"current-password";
-  $("passwordHint").textContent=registering?"Password must be 10–128 characters.":"Enter the password for this account.";
+  $("passwordHint").textContent=registering?"Password must be 12–128 characters.":"Enter the password for this account.";
   result.className="status";result.textContent="";
  }
  $("loginTab").addEventListener("click",()=>setMode("login"));
  $("registerTab").addEventListener("click",()=>setMode("register"));
  $("forgotLink").addEventListener("click",()=>{
-  recoveryMode=true;mode="login";$("loginTab").classList.add("active");$("registerTab").classList.remove("active");$("nameWrap").classList.add("hide");$("password").classList.add("hide");$("password").required=false;$("heading").textContent="Recover your account";$("description").textContent="Send a password-reset link and inspect the authentication API response."; $("passwordHint").textContent="Only the email address is sent for this test.";$("submit").textContent="Send reset link";$("forgotLink").classList.add("hide");$("backLink").classList.remove("hide");result.className="status";result.textContent="";
+  recoveryMode=true;mode="login";$("loginTab").classList.add("active");$("registerTab").classList.remove("active");$("nameWrap").classList.add("hide");$("password").classList.add("hide");$("password").required=false;$("heading").textContent="Recover your account";$("description").textContent="Request a 6-digit password-reset code from the VYRO authentication API."; $("passwordHint").textContent="Only the email address is sent for this test.";$("submit").textContent="Send reset link";$("forgotLink").classList.add("hide");$("backLink").classList.remove("hide");result.className="status";result.textContent="";
  });
  $("backLink").addEventListener("click",()=>setMode("login"));
  async function api(path, body){
@@ -79,19 +79,20 @@ main{width:min(100%,460px)}.brand{text-align:center;margin-bottom:24px}.brandmar
   const email=$("email").value.trim().toLowerCase();
   const password=$("password").value;
   const displayName=$("displayName").value.trim();
-  if(!recoveryMode&&mode==="register"&&(password.length<10||password.length>128)){show("bad","Password must be 10–128 characters.");return}
+  const username=$("username").value.trim();
+  if(!recoveryMode&&mode==="register"&&(password.length<12||password.length>128)){show("bad","Password must be 12–128 characters.");return}
+  if(!recoveryMode&&mode==="register"&&!/^[A-Za-z0-9_]{3,24}$/.test(username)){show("bad","Username must be 3–24 letters, numbers or underscores.");return}
   $("submit").disabled=true;$("submit").textContent="Connecting…";
-  const path=recoveryMode?"/v1/auth/password/forgot":(mode==="register"?"/v1/auth/register":"/v1/auth/login");
+  const path=recoveryMode?"/v1/auth/forgot-password":(mode==="register"?"/v1/auth/register":"/v1/auth/login");
   show("info","Sending POST (text/plain) to "+path+" …");
   try{
    const startedAt=new Date().toISOString();
-   const response=await api(path,recoveryMode?{email}:{email,password,displayName});
+   const response=await api(path,recoveryMode?{email}:(mode==="register"?{email,password,username,displayName}:{email,password}));
    $("diag").textContent="Request time: "+startedAt+"\nMethod: POST (text/plain)\nEndpoint: "+path+"\nEmail submitted: "+email+"\nHTTP status: "+response.status+"\nResponse: "+JSON.stringify(response.data,null,2);
    if(response.ok&&recoveryMode){
-    show("ok","API ACCEPTED THE PASSWORD-RESET REQUEST (HTTP "+response.status+")\n"+(response.data.message||"Generic reset response received.")+"\n\nIf no email arrives, check the Worker request logs and Resend activity. This response alone does not prove an email was delivered.");
+    show("ok","API ACCEPTED THE PASSWORD-RESET REQUEST (HTTP "+response.status+")\n"+(response.data.message||"If the account is eligible, a reset code has been sent.")+"\n\nUse the 6-digit code with the VYRO reset-password endpoint to complete recovery.");
    }else if(response.ok){
-    const user=response.data.user||{};
-    show("ok",(mode==="register"?"ACCOUNT CREATED SUCCESSFULLY":"LOGIN SUCCESSFUL")+"\nEmail: "+(user.email||email)+"\nProvider: "+(user.provider||"email")+"\n\nThe same API accepted this request. The Android app request path is now the main area to compare.");
+    if(mode==="register"){show("ok","ACCOUNT CREATED — VERIFICATION REQUIRED (HTTP "+response.status+")\n"+(response.data.message||"Check your email for the 6-digit VYRO verification code.")+"\n\nVerify your email before signing in.");}else{show("ok","LOGIN SUCCESSFUL (HTTP "+response.status+")\nEmail: "+email+"\nVYRO issued a bearer session.");}
    }else{
     show("bad","API REJECTED THE REQUEST (HTTP "+response.status+")\n"+(response.data.error||response.data.message||JSON.stringify(response.data)));
    }
